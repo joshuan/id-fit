@@ -39,7 +39,7 @@ struct QuadCanvas: View {
                     .allowsHitTesting(false)
 
                 QuadShape(points: points)
-                    .stroke(.white, lineWidth: 1.5)
+                    .contrastStroke()
                     .allowsHitTesting(false)
 
                 ForEach(DocumentQuad.Corner.allCases, id: \.self) { corner in

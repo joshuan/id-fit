@@ -66,7 +66,7 @@ struct CropCanvas: View {
 
                     if let drawnRect {
                         Rectangle()
-                            .strokeBorder(.white, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                            .contrastStroke(dash: [6, 4])
                             .background(Rectangle().fill(.white.opacity(0.12)))
                             .frame(width: drawnRect.width, height: drawnRect.height)
                             .offset(x: frame.minX + drawnRect.minX, y: frame.minY + drawnRect.minY)
@@ -93,7 +93,7 @@ struct CropCanvas: View {
 
                     if let outline {
                         QuadShape(points: outline)
-                            .stroke(.white, lineWidth: 1.5)
+                            .contrastStroke()
                             .allowsHitTesting(false)
                     } else {
                         // A filled, transparent rectangle: a stroked shape only
@@ -101,7 +101,7 @@ struct CropCanvas: View {
                         // undraggable.
                         Color.white.opacity(0.001)
                             .frame(width: rect.width, height: rect.height)
-                            .overlay(Rectangle().strokeBorder(.white, lineWidth: 1.5))
+                            .overlay(Rectangle().contrastStroke())
                             .contentShape(Rectangle())
                             .pointerStyle(isMovingCrop ? .grabActive : .grabIdle)
                             .offset(x: rect.minX, y: rect.minY)

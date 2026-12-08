@@ -109,6 +109,40 @@ import UniformTypeIdentifiers
         #expect(store.state.pages.allSatisfy { $0.crop == nil })
     }
 
+    // MARK: - Framing the whole page
+
+    @Test func framingTheWholePageTakesAllOfItWhenNothingConstrainsIt() async throws {
+        let folder = try makeFolder(sizes: mixed)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let store = DocumentStore()
+        await store.openFolder(folder)
+        let id = store.state.pages[0].id
+        store.drawCrop(CropRect(x: 0.25, y: 0.3, width: 0.5, height: 0.25), onPageID: id)
+        store.frameWholePage(forPageID: id)
+
+        #expect(store.state.pages[0].crop == CropRect(x: 0, y: 0, width: 1, height: 1))
+        #expect(store.state.pages[1].crop == nil)
+    }
+
+    @Test func framingTheWholePageKeepsTheCommonFormat() async throws {
+        let folder = try makeFolder(sizes: mixed)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let store = DocumentStore()
+        await store.openFolder(folder)
+        store.setAspectRatio(AspectRatio(width: 1, height: 1))
+        let id = store.state.pages[0].id
+        store.drawCrop(CropRect(x: 0.1, y: 0.1, width: 0.2, height: 0.4), onPageID: id)
+        store.frameWholePage(forPageID: id)
+
+        // The largest square on a 2000×1000 page: its full height, centred.
+        let crop = try #require(store.state.pages[0].crop)
+        #expect(abs(crop.height - 1) < 0.001)
+        #expect(abs(crop.width - 0.5) < 0.001)
+        #expect(abs(crop.x - 0.25) < 0.001)
+    }
+
     // MARK: - Promoting one framing to the whole document
 
     @Test func oneFramingCanBecomeTheFormatForEveryPage() async throws {

@@ -58,3 +58,17 @@ struct DimmedArea: Shape {
         ]
     }
 }
+
+extension Shape {
+    /// An outline that reads on any scan, light or dark: a white line over a
+    /// dark one a little wider. A white line alone vanished on a white page,
+    /// and a black one would vanish on a dark one; together one of the two
+    /// always stands against whatever is underneath. Dashed, the dashes are
+    /// white and the gaps dark, so the line alternates rather than breaks.
+    func contrastStroke(lineWidth: CGFloat = 1.5, dash: [CGFloat] = [], color: Color = .white) -> some View {
+        ZStack {
+            stroke(.black.opacity(0.75), lineWidth: lineWidth + 1.5)
+            stroke(color, style: StrokeStyle(lineWidth: lineWidth, dash: dash))
+        }
+    }
+}

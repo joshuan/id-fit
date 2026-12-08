@@ -758,6 +758,33 @@ final class DocumentStore {
         scheduleSave()
     }
 
+    /// Frames as much of the page as it can give — ⌘A in the editor.
+    ///
+    /// The whole scan where nothing constrains it; otherwise the largest frame
+    /// the common format and the page's tilt allow, which is the same answer
+    /// a turned page is framed with on its own. A straightened page takes the
+    /// scan's four corners, and a page made of parts has no one frame to give.
+    func frameWholePage(forPageID id: UUID) {
+        guard let index = state.pages.firstIndex(where: { $0.id == id }),
+              state.pages[index].composition == nil else { return }
+        let page = state.pages[index]
+        let whole = CropRect(x: 0, y: 0, width: 1, height: 1)
+        if page.quad != nil {
+            setQuad(DocumentQuad(whole), forPageID: id)
+            return
+        }
+        guard let size = sourceSizes[page.source] else { return }
+        let crop = TiltGeometry.inscribed(
+            outputRatio: state.outputRatio(for: page),
+            rotation: page.rotation,
+            tilt: page.tilt,
+            sourceSize: size
+        )
+        guard page.crop != crop else { return }
+        state.pages[index].crop = crop
+        scheduleSave()
+    }
+
     /// Takes the shape one page is framed with and makes it the format the
     /// whole document shares — the way a document that matches no preset gets
     /// a common format.

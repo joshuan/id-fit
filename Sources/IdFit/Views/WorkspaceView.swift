@@ -76,6 +76,17 @@ struct WorkspaceView: View {
             }.map { $0 > 1 } ?? false,
             cyclePartOrder: {
                 if let editedPage { store.cyclePartOrder(forPageID: editedPage) }
+            },
+            selectAllTitle: editedPage == nil ? "Select All Pages" : "Frame Whole Page",
+            canSelectAll: editedPage.map { id in
+                store.state.pages.first(where: { $0.id == id })?.composition == nil
+            } ?? !store.state.pages.isEmpty,
+            selectAll: {
+                if let editedPage {
+                    store.frameWholePage(forPageID: editedPage)
+                } else {
+                    selection = Set(store.state.pages.map(\.id))
+                }
             }
         ))
         .sheet(isPresented: $isEditingCustomRatio) {
@@ -211,13 +222,6 @@ struct WorkspaceView: View {
         }
         ToolbarItem {
             Menu {
-                if editedPage == nil {
-                    Button("Select All Pages") {
-                        selection = Set(store.state.pages.map(\.id))
-                    }
-                    .keyboardShortcut("a", modifiers: .command)
-                    Divider()
-                }
                 Toggle("Straighten Photographed Documents", isOn: Binding(
                     get: { store.state.straightenByDefault },
                     set: { store.setStraightenByDefault($0) }

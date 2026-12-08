@@ -96,6 +96,11 @@ struct PageActions {
     var setPartCount: (Int) -> Void
     var canCycleParts: Bool
     var cyclePartOrder: () -> Void
+    /// ⌘A means whatever "all" is where the user stands: every page in the
+    /// grid, the whole of the page in the editor.
+    var selectAllTitle: String
+    var canSelectAll: Bool
+    var selectAll: () -> Void
 }
 
 struct FocusedPageActionsKey: FocusedValueKey {
@@ -129,6 +134,10 @@ struct DocumentCommands: Commands {
             Button("Cycle Part Order") { pages?.cyclePartOrder() }
                 .keyboardShortcut("c", modifiers: [])
                 .disabled(pages?.canCycleParts != true)
+            Divider()
+            Button(pages?.selectAllTitle ?? "Select All Pages") { pages?.selectAll() }
+                .keyboardShortcut("a", modifiers: .command)
+                .disabled(pages?.canSelectAll != true)
             Divider()
             Button("Rotate Left") { pages?.rotate(-90) }
                 .keyboardShortcut("l", modifiers: .command)

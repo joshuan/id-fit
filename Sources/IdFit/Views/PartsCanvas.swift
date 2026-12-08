@@ -66,7 +66,7 @@ struct PartsCanvas: View {
 
                 if let drawnCrop {
                     QuadShape(points: DocumentQuad(drawnCrop).corners.map { point($0, in: frame) })
-                        .stroke(.white, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                        .contrastStroke(dash: [6, 4])
                         .allowsHitTesting(false)
                 }
 
@@ -74,7 +74,7 @@ struct PartsCanvas: View {
                     let region = regions[index]
                     let color: Color = [.cyan, .orange, .green, .pink][index % 4]
                     QuadShape(points: region.corners.map { point($0, in: frame) })
-                        .stroke(color, lineWidth: 2)
+                        .contrastStroke(lineWidth: 2, color: color)
                         .allowsHitTesting(false)
                     Text("\(index + 1)")
                         .font(.caption.bold())
