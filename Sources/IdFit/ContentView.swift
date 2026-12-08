@@ -50,14 +50,12 @@ struct ContentView: View {
     private enum Notice {
         case failure(String)
         case export(url: URL, result: PDFExporter.Result)
-        case applied(OriginalsWriter.Result)
         case commandLine(String)
 
         var title: String {
             switch self {
             case .failure: "Something went wrong"
             case .export: "Export finished"
-            case .applied: "Changes applied"
             case .commandLine: "Command Line Tool Installed"
             }
         }
@@ -72,7 +70,6 @@ struct ContentView: View {
         // errors it can produce in place, and would otherwise say them twice.
         if store.folderURL != nil, let error = store.lastError { return .failure(error) }
         if let export = store.lastExport { return .export(url: export.url, result: export.result) }
-        if let applied = store.lastApplyResult { return .applied(applied) }
         if let text = store.commandLineNotice { return .commandLine(text) }
         return nil
     }
@@ -81,7 +78,6 @@ struct ContentView: View {
         switch notice {
         case .failure: store.clearError()
         case .export: store.clearLastExport()
-        case .applied: store.clearLastApplyResult()
         case .commandLine: store.clearCommandLineNotice()
         }
     }
@@ -97,14 +93,6 @@ struct ContentView: View {
                 store.clearLastExport()
             }
             Button("OK", role: .cancel) { store.clearLastExport() }
-        case .applied(let result):
-            if let backup = result.backupFolder {
-                Button("Show Backups") {
-                    NSWorkspace.shared.activateFileViewerSelecting([backup])
-                    store.clearLastApplyResult()
-                }
-            }
-            Button("OK", role: .cancel) { store.clearLastApplyResult() }
         case .commandLine:
             Button("OK", role: .cancel) { store.clearCommandLineNotice() }
         }
@@ -116,8 +104,6 @@ struct ContentView: View {
             text
         case .export(let url, let result):
             exportMessage(url: url, result: result)
-        case .applied(let result):
-            appliedMessage(result)
         case .commandLine(let text):
             text
         }
@@ -127,21 +113,6 @@ struct ContentView: View {
         var text = "\(result.exportedPages) pages written to \(url.lastPathComponent)."
         if !result.skippedPages.isEmpty {
             text += "\n\nSkipped (unreadable files or unfinished framing): \(result.skippedPages.joined(separator: ", "))"
-        }
-        return text
-    }
-
-    private func appliedMessage(_ result: OriginalsWriter.Result) -> String {
-        var text = "\(result.changedFiles.count) file(s) rewritten with the crop applied."
-        if !result.createdFiles.isEmpty {
-            // Said out loud: the folder has files in it that nobody asked for
-            // by name, and they are there because two pages were framed on
-            // one scan.
-            text += "\n\nCreated separate files: "
-                + result.createdFiles.joined(separator: ", ")
-        }
-        if result.backupFolder != nil {
-            text += "\n\nUntouched copies are in \(OriginalsWriter.backupFolderName)."
         }
         return text
     }

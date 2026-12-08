@@ -192,8 +192,10 @@ import Testing
         for region in Self.regions.prefix(count).reversed() { store.addPart(region, forPageID: id) }
         store.setPartLayout(.horizontal, forPageID: id)
         let expected = try #require(PageRenderer.image(for: store.state.pages[0], in: folder, outputRatio: nil))
+        store.saveDocument()
 
         await store.applyToOriginals(makeBackup: true)
+        store.saveImmediately()
 
         let result = try #require(store.lastApplyResult)
         #expect(result.failures.isEmpty)

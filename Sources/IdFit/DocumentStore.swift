@@ -1151,7 +1151,12 @@ final class DocumentStore {
         guard !division.applied.isEmpty || !division.spilled.isEmpty else { return }
         cancelDetection()
         isExporting = true
-        defer { isExporting = false }
+        isApplying = true
+        lastApplyResult = nil
+        defer {
+            isExporting = false
+            isApplying = false
+        }
         lastError = nil
 
         let pages = state.pages
@@ -1189,11 +1194,10 @@ final class DocumentStore {
             SourceGeometry.shared.invalidate()
             await reloadSourceSizes()
             sourceRevision += 1
-            hasUnsavedChanges = true
-            // Also written without being asked: the source files now carry
-            // their crops, and a folder that does not record that would offer
-            // to crop them a second time.
-            saveDocument()
+            // Kept up to date like any other edit, and never created by this:
+            // a folder with no document has nothing that could crop the files
+            // a second time, since its crops lived only in this window.
+            scheduleSave()
 
             if !result.failures.isEmpty {
                 lastError = "Some files could not be updated: \(result.failures.joined(separator: ", "))"
@@ -1206,6 +1210,12 @@ final class DocumentStore {
         }
     }
 
+    /// Set for the length of an apply, so the progress says which of the two
+    /// long actions is running.
+    private(set) var isApplying = false
+
+    /// The last apply that rewrote something — shown as a brief checkmark
+    /// over the window, then cleared.
     private(set) var lastApplyResult: OriginalsWriter.Result?
 
     func clearLastApplyResult() {

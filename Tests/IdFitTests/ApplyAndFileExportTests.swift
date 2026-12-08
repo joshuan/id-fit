@@ -519,9 +519,27 @@ import UniformTypeIdentifiers
         // Sizes were refreshed from the rewritten file.
         #expect(store.sourceSizes[store.state.pages[0].source] == CGSize(width: 400, height: 300))
 
-        // And the cleared crop is what gets persisted.
-        let saved = try #require(try StateStore.load(from: folder))
-        #expect(saved.pages[0].crop == nil)
+        // A folder that had no document is not given one: saving stays the
+        // user's call, and the change waits for it like any other edit.
+        #expect(StateStore.existingStateFile(in: folder) == nil)
+        #expect(store.hasUnsavedChanges)
+    }
+
+    @MainActor
+    @Test func applyingKeepsAnExistingDocumentUpToDate() async throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        writeSplitPNG(size: CGSize(width: 400, height: 600), to: folder.appendingPathComponent("scan.png"))
+
+        let store = DocumentStore()
+        await store.openFolder(folder)
+        store.setCrop(CropRect(x: 0, y: 0, width: 1, height: 0.5), forPageID: store.state.pages[0].id)
+        store.saveDocument()
+        await store.applyToOriginals(makeBackup: false)
+        try await Task.sleep(for: .milliseconds(900))
+
+        #expect(!store.hasUnsavedChanges)
+        #expect(try #require(try StateStore.load(from: folder)).pages[0].crop == nil)
     }
 
     /// The whole of what a bug report called "it just does not save": a tilted
@@ -565,7 +583,9 @@ import UniformTypeIdentifiers
             ),
             forPageID: store.state.pages[0].id
         )
+        store.saveDocument()
         await store.applyToOriginals(makeBackup: false)
+        store.saveImmediately()
 
         #expect(store.lastError == nil)
         #expect(store.state.pages[0].quad == nil)

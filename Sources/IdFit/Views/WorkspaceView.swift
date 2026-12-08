@@ -102,9 +102,14 @@ struct WorkspaceView: View {
         }
         .overlay {
             if store.isExporting {
-                ProgressView("Exporting…")
+                ProgressView(store.isApplying ? "Applying…" : "Exporting…")
                     .padding(24)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            } else if let result = store.lastApplyResult {
+                AppliedBadge(result: result) {
+                    withAnimation(.easeOut(duration: 0.3)) { store.clearLastApplyResult() }
+                }
+                .transition(.opacity)
             }
         }
     }
@@ -264,5 +269,51 @@ struct WorkspaceView: View {
     private var hasEdits: Bool {
         let division = OriginalsWriter.divide(store.state.pages)
         return !division.applied.isEmpty || !division.spilled.isEmpty
+    }
+}
+
+/// What the progress turns into once an apply has gone through: a checkmark
+/// that says so and goes away by itself. An alert here had to be dismissed
+/// after every apply, which is a click spent on being told what was asked for.
+private struct AppliedBadge: View {
+    let result: OriginalsWriter.Result
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 34))
+                .foregroundStyle(.green)
+            Text("Applied")
+                .font(.headline)
+            if let detail {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 140)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .allowsHitTesting(false)
+        .task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            onDone()
+        }
+    }
+
+    /// Only what the user did not ask for by name: files that appeared because
+    /// two pages were framed on one scan, and where the untouched copies went.
+    private var detail: String? {
+        var lines: [String] = []
+        if !result.createdFiles.isEmpty {
+            lines.append("New files: " + result.createdFiles.joined(separator: ", "))
+        }
+        if result.backupFolder != nil {
+            lines.append("Copies in \(OriginalsWriter.backupFolderName)")
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 }

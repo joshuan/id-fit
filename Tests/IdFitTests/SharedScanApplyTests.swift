@@ -225,7 +225,9 @@ import UniformTypeIdentifiers
         let pending = store.state.pages[1]
         let ids: Set<UUID> = [store.state.pages[0].id, store.state.pages[2].id]
 
+        store.saveDocument()
         await store.applyToOriginals(pageIDs: ids, makeBackup: true)
+        store.saveImmediately()
 
         #expect(store.lastError == nil)
         #expect(try #require(store.lastApplyResult).appliedPageIDs == ids)
