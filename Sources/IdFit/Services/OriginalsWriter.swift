@@ -31,10 +31,18 @@ enum OriginalsWriter {
         /// Pages of a PDF that had pages cut out of it sit at new indexes; the
         /// document follows them here.
         var movedSources: [SourceRef: SourceRef] = [:]
+        /// PDFs made by combining pages, in the order they were made.
+        var merged: [Merged] = []
 
         var changedAnything: Bool {
-            !changedFiles.isEmpty || !createdFiles.isEmpty || !removedPageIDs.isEmpty
+            !changedFiles.isEmpty || !createdFiles.isEmpty || !removedPageIDs.isEmpty || !merged.isEmpty
         }
+    }
+
+    struct Merged: Sendable, Equatable {
+        var group: UUID
+        var file: String
+        var pageCount: Int
     }
 
     /// Whether a page asks anything of its file at all.
@@ -56,8 +64,11 @@ enum OriginalsWriter {
         var spilled: [Page] = []
         /// What the pages marked for deletion take with them.
         var removal = Removal()
+        /// Groups of pages to combine into one PDF each, every group in
+        /// document order and the groups in the order they first appear.
+        var merges: [[Page]] = []
 
-        var isEmpty: Bool { applied.isEmpty && spilled.isEmpty && removal.isEmpty }
+        var isEmpty: Bool { applied.isEmpty && spilled.isEmpty && removal.isEmpty && merges.isEmpty }
     }
 
     /// Deleting a page means different things to its file, depending on what
@@ -81,7 +92,20 @@ enum OriginalsWriter {
         // A page marked for deletion takes no part in deciding who keeps a
         // file: the duplicate it leaves behind becomes the file's only page.
         // Unless it is not being applied now, in which case it is still there.
-        let leaving = allPages.filter { $0.isDeleted && selected.contains($0.id) }
+        // A group is combined only when the whole of it is being applied:
+        // half a PDF now and the other half later would be two PDFs.
+        var groups: [UUID: [Page]] = [:]
+        var groupOrder: [UUID] = []
+        for page in allPages where !page.isDeleted {
+            guard let group = page.mergeGroup else { continue }
+            if groups[group] == nil { groupOrder.append(group) }
+            groups[group, default: []].append(page)
+        }
+        let merges = groupOrder.compactMap { groups[$0] }
+            .filter { $0.allSatisfy { selected.contains($0.id) } }
+        // Combined pages leave their files the way deleted ones do: the PDF is
+        // what remains of them.
+        let leaving = allPages.filter { $0.isDeleted && selected.contains($0.id) } + merges.flatMap { $0 }
         let leavingIDs = Set(leaving.map(\.id))
         let pages = allPages.filter { !leavingIDs.contains($0.id) }
         // Unselected pages keep both their source and their pending edits.
@@ -116,7 +140,24 @@ enum OriginalsWriter {
             }
         }
         division.removal = removal(of: leaving, survivors: pages)
+        division.merges = merges
         return division
+    }
+
+    /// The names the combined PDFs get: the first page's file with `.pdf` for
+    /// an extension, or the next free one beside it. Asked of the folder as it
+    /// is now, by the writer and by the sheet that announces it alike.
+    static func mergeNames(for merges: [[Page]], in folder: URL) -> [String] {
+        var taken = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+        return merges.map { group in
+            let first = group.first?.source.file ?? "Combined"
+            let directory = (first as NSString).deletingLastPathComponent
+            let stem = ((first as NSString).lastPathComponent as NSString).deletingPathExtension
+            let wanted = directory.isEmpty ? "\(stem).pdf" : "\(directory)/\(stem).pdf"
+            let name = taken.contains(wanted) ? freeName(basedOn: wanted, avoiding: taken) : wanted
+            taken.insert(name)
+            return name
+        }
     }
 
     private static func removal(of leaving: [Page], survivors: [Page]) -> Removal {
@@ -153,6 +194,33 @@ enum OriginalsWriter {
         }
 
         var result = Result(backupFolder: backupFolder)
+
+        // The combined PDFs come first of all: they read their pages' files as
+        // they are, and anything rewritten before them would be read with
+        // somebody else's edits baked in. A group that cannot be written stops
+        // every deletion of this run, so a page is never removed without the
+        // PDF that was meant to hold it.
+        let names = mergeNames(for: division.merges, in: folder)
+        var mergeFailed = false
+        for (group, name) in zip(division.merges, names) {
+            do {
+                try writeMerged(group, named: name, in: folder, sharedRatio: sharedRatio)
+                if let id = group.first?.mergeGroup {
+                    result.merged.append(Merged(group: id, file: name, pageCount: group.count))
+                }
+            } catch {
+                result.failures.append(name)
+                mergeFailed = true
+            }
+        }
+        if mergeFailed {
+            // All or nothing: the pages stay marked, and the next apply makes
+            // every PDF again rather than leaving some made and some not.
+            for merged in result.merged {
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent(merged.file))
+            }
+            result.merged = []
+        }
 
         // The copies are made first, because they read the originals: one made
         // afterwards would read a file that already carries somebody else's
@@ -222,8 +290,36 @@ enum OriginalsWriter {
 
         // Deleting comes last: the edits above rewrite PDF pages where they
         // stand, and cutting pages out first would move them from under it.
-        remove(division.removal, from: pages, in: folder, backupFolder: backupFolder, into: &result)
+        if !mergeFailed {
+            remove(division.removal, from: pages, in: folder, backupFolder: backupFolder, into: &result)
+        }
         return result
+    }
+
+    // MARK: - Combining
+
+    /// One PDF of these pages as the export draws them — framed, turned and
+    /// straightened, at the size of their content. Written beside the folder's
+    /// files under a temporary name and moved into place once complete, and
+    /// refused when any page could not be drawn: the pages are about to be
+    /// deleted on the strength of it.
+    private static func writeMerged(
+        _ pages: [Page],
+        named name: String,
+        in folder: URL,
+        sharedRatio: AspectRatio?
+    ) throws {
+        let destination = folder.appendingPathComponent(name)
+        let temp = destination.deletingLastPathComponent()
+            .appendingPathComponent(".id-fit-tmp-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let exported = try PDFExporter.export(
+            pages: pages, folder: folder, to: temp, paper: .fitContent, sharedRatio: sharedRatio
+        )
+        guard exported.skippedPages.isEmpty, exported.exportedPages == pages.count else {
+            throw ImageWriter.WriteError.encodingFailed(name)
+        }
+        try FileManager.default.moveItem(at: temp, to: destination)
     }
 
     // MARK: - Deleting

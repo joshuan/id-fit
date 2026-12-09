@@ -276,6 +276,47 @@ final class DocumentStore {
         scheduleSave()
     }
 
+    /// What ⌘P would do to these pages, for its menu item.
+    func mergeTitle(for ids: [UUID]) -> String {
+        if isMerged(ids) { return ids.count > 1 ? "Don’t Combine \(ids.count) Pages" : "Don’t Combine Page" }
+        return ids.count > 1 ? "Combine \(ids.count) Pages into PDF" : "Convert Page to PDF"
+    }
+
+    /// Whether these pages are, all of them, one group already.
+    private func isMerged(_ ids: [UUID]) -> Bool {
+        let wanted = Set(ids)
+        let groups = Set(state.pages.filter { wanted.contains($0.id) }.map(\.mergeGroup))
+        return groups.count == 1 && groups.first.flatMap { $0 } != nil
+    }
+
+    /// Puts these pages together into one PDF-to-be, made on the next apply —
+    /// or, when they already are one, takes them back out of it. Answers
+    /// whether they are combined now.
+    ///
+    /// A page can be in one combination at a time: joining a new one leaves
+    /// the old, which keeps whatever pages it has left.
+    @discardableResult
+    func toggleMerge(pageIDs ids: [UUID]) -> Bool {
+        let wanted = Set(ids)
+        let targets = state.pages.indices.filter { wanted.contains(state.pages[$0].id) }
+        guard !targets.isEmpty else { return false }
+        let group: UUID? = isMerged(ids) ? nil : UUID()
+        for index in targets { state.pages[index].mergeGroup = group }
+        scheduleSave()
+        return group != nil
+    }
+
+    /// Each combination's number, counted in the order the groups first appear
+    /// in the document — how the grid tells one PDF-to-be from the next.
+    var mergeNumbers: [UUID: Int] {
+        var numbers: [UUID: Int] = [:]
+        for page in state.pages {
+            guard let group = page.mergeGroup, numbers[group] == nil else { continue }
+            numbers[group] = numbers.count + 1
+        }
+        return numbers
+    }
+
     /// What ⌘⌫ would do to these pages, for its menu item.
     func deletionTitle(for ids: [UUID]) -> String {
         let wanted = Set(ids)
@@ -1202,10 +1243,22 @@ final class DocumentStore {
                 state.pages[index].ignoresSharedRatio = true
                 detectedQuads[state.pages[index].id] = nil
             }
+            // A combined PDF takes the place of the first of its pages, worked
+            // out before any of them leave.
+            let before = state.pages
+            let mergeSlots: [(slot: Int, merged: OriginalsWriter.Merged)] = result.merged.compactMap { merged in
+                guard let first = before.firstIndex(where: { $0.mergeGroup == merged.group }) else { return nil }
+                let slot = before[..<first].filter { !result.removedPageIDs.contains($0.id) }.count
+                return (slot, merged)
+            }
             // Deleted pages leave the document, and the pages of a PDF that
             // lost some follow their own to where they sit now.
             for id in result.removedPageIDs { detectedQuads[id] = nil }
             state.pages.removeAll { result.removedPageIDs.contains($0.id) }
+            for (slot, merged) in mergeSlots.sorted(by: { $0.slot > $1.slot }) {
+                let pages = (0..<merged.pageCount).map { Page(source: SourceRef(file: merged.file, pdfPage: $0)) }
+                state.pages.insert(contentsOf: pages, at: min(slot, state.pages.count))
+            }
             for index in state.pages.indices {
                 if let moved = result.movedSources[state.pages[index].source] {
                     state.pages[index].source = moved
@@ -1242,7 +1295,7 @@ final class DocumentStore {
     var changesToApply: Int {
         let division = OriginalsWriter.divide(state.pages)
         return Set(division.applied.map(\.source.file)).count + division.spilled.count
-            + division.removal.pageCount
+            + division.removal.pageCount - division.merges.joined().count + division.merges.count
     }
 
     /// Applies everything on the way out of the window, backups kept, and

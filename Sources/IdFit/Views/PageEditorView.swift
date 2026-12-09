@@ -416,6 +416,15 @@ struct PageEditorView: View {
                     .foregroundStyle(.white)
                     .padding(.top, 12)
                     .allowsHitTesting(false)
+            } else if let group = page?.mergeGroup, let number = store.mergeNumbers[group] {
+                Label("Combined into PDF \(number) when changes are applied — ⌘P takes it out", systemImage: "doc.on.doc")
+                    .font(.callout)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(PageCell.mergeColor(number).opacity(0.9), in: Capsule())
+                    .foregroundStyle(.white)
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
             }
         }
         .clipped()

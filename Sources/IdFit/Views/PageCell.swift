@@ -35,6 +35,8 @@ struct PageCell: View {
     let isMissing: Bool
     var layout: Layout = .grid
     var sourceRevision: Int = 0
+    /// Which combined PDF-to-be this page belongs to, if any.
+    var mergeNumber: Int? = nil
 
     @State private var thumbnail: CGImage?
 
@@ -102,6 +104,19 @@ struct PageCell: View {
             .overlay(alignment: .topLeading) {
                 if layout != .result { badge }
             }
+            .overlay(alignment: .topTrailing) {
+                if layout != .result, let mergeNumber, !page.isDeleted {
+                    Label("PDF \(mergeNumber)", systemImage: "doc.on.doc.fill")
+                        .labelStyle(.titleAndIcon)
+                        .font(layout == .grid ? .caption.bold() : .caption2.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, layout == .grid ? 7 : 5)
+                        .padding(.vertical, layout == .grid ? 3 : 2)
+                        .background(Self.mergeColor(mergeNumber), in: Capsule())
+                        .padding(layout == .grid ? 6 : 4)
+                        .help("Combined into one PDF when changes are applied")
+                }
+            }
 
             if layout.showsCaption {
                 Text(caption)
@@ -141,6 +156,12 @@ struct PageCell: View {
                 thumbnail = page.rotation == 0 ? image : PageRenderer.rotate(image, by: page.rotation)
             }
         }
+    }
+
+    /// One colour per combination, so two PDFs-to-be side by side are told
+    /// apart at a glance.
+    static func mergeColor(_ number: Int) -> Color {
+        [Color.blue, .purple, .teal, .indigo, .pink][(number - 1) % 5]
     }
 
     private var badge: some View {

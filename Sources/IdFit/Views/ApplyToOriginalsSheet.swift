@@ -18,8 +18,14 @@ struct ApplyToOriginalsSheet: View {
 
     private var deletionText: String? {
         let removal = division.removal
-        guard !removal.isEmpty else { return nil }
+        guard !removal.isEmpty || !division.merges.isEmpty else { return nil }
         var parts: [String] = []
+        if let folder = store.folderURL, !division.merges.isEmpty {
+            let names = OriginalsWriter.mergeNames(for: division.merges, in: folder)
+            for (group, name) in zip(division.merges, names) {
+                parts.append("\(group.count) page(s) will be combined into \(name), and leave their own files the way deleted pages do.")
+            }
+        }
         if !removal.trashed.isEmpty {
             parts.append("\(removal.trashed.count) file(s) will go to the Trash: "
                 + removal.trashed.keys.sorted().joined(separator: ", ") + ".")

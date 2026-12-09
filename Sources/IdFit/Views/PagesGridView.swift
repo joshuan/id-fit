@@ -124,6 +124,8 @@ struct PagesGridView: View {
         }
     }
 
+    private var mergeNumbers: [UUID: Int] { store.mergeNumbers }
+
     private func cell(page: Page, index: Int) -> some View {
         PageCell(
             page: page,
@@ -131,7 +133,8 @@ struct PagesGridView: View {
             folder: store.folderURL!,
             outputRatio: store.state.outputRatio(for: page),
             isMissing: store.missingSources.contains(page.source),
-            sourceRevision: store.sourceRevision
+            sourceRevision: store.sourceRevision,
+            mergeNumber: page.mergeGroup.flatMap { mergeNumbers[$0] }
         )
         // The slot left behind stays visible as an outline, so it is obvious
         // where the page will land.
@@ -180,6 +183,9 @@ struct PagesGridView: View {
             }
             .disabled(!canApply(Set(targets(for: page))))
             Divider()
+            Button(store.mergeTitle(for: targets(for: page))) {
+                store.toggleMerge(pageIDs: targets(for: page))
+            }
             Button(selectionApplies(to: page) ? "Duplicate \(selection.count) Pages" : "Duplicate Page") {
                 store.duplicatePages(ids: targets(for: page))
             }

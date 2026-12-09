@@ -47,7 +47,8 @@ struct PageFilmstrip: View {
                 outputRatio: store.state.outputRatio(for: page),
                 isMissing: store.missingSources.contains(page.source),
                 layout: .filmstrip,
-                sourceRevision: store.sourceRevision
+                sourceRevision: store.sourceRevision,
+                mergeNumber: page.mergeGroup.flatMap { store.mergeNumbers[$0] }
             )
             .frame(width: cellWidth)
             .overlay {

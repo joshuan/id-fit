@@ -88,6 +88,11 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
     /// but the page leaving the document. Until then it is shown crossed out,
     /// left out of exports, and can be taken back.
     var isDeleted: Bool
+    /// Pages sharing this value are combined into one new PDF on the next
+    /// apply, in document order, and then leave the way deleted pages do —
+    /// their scans to the Trash, their PDF pages cut out — so the PDF is what
+    /// is left of them. Nil for a page that stays as it is.
+    var mergeGroup: UUID?
 
     init(
         id: UUID = UUID(),
@@ -100,7 +105,8 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         tilt: Double = 0,
         ignoresSharedRatio: Bool = false,
         composition: PartComposition? = nil,
-        isDeleted: Bool = false
+        isDeleted: Bool = false,
+        mergeGroup: UUID? = nil
     ) {
         self.id = id
         self.source = source
@@ -113,6 +119,7 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         self.ignoresSharedRatio = ignoresSharedRatio
         self.composition = composition
         self.isDeleted = isDeleted
+        self.mergeGroup = mergeGroup
     }
 
     // Spelled out because writing both halves of Codable by hand stops the
@@ -120,6 +127,7 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, source, rotation, crop, autoDetected, transposedRatio, quad, tilt, ignoresSharedRatio, composition
         case isDeleted = "deleted"
+        case mergeGroup = "merge"
     }
 
     init(from decoder: Decoder) throws {
@@ -135,6 +143,7 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         self.ignoresSharedRatio = try container.decodeIfPresent(Bool.self, forKey: .ignoresSharedRatio) ?? false
         self.composition = try container.decodeIfPresent(PartComposition.self, forKey: .composition)
         self.isDeleted = try container.decodeIfPresent(Bool.self, forKey: .isDeleted) ?? false
+        self.mergeGroup = try container.decodeIfPresent(UUID.self, forKey: .mergeGroup)
     }
 
     /// Written by hand only so that an untilted page — which is nearly every
@@ -152,6 +161,7 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         if ignoresSharedRatio { try container.encode(true, forKey: .ignoresSharedRatio) }
         try container.encodeIfPresent(composition, forKey: .composition)
         if isDeleted { try container.encode(true, forKey: .isDeleted) }
+        try container.encodeIfPresent(mergeGroup, forKey: .mergeGroup)
     }
 }
 

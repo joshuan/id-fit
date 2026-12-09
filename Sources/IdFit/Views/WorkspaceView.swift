@@ -95,7 +95,9 @@ struct WorkspaceView: View {
             } ?? false,
             level: {
                 if let editedPage { Task { await store.levelByText(forPageID: editedPage) } }
-            }
+            },
+            mergeTitle: store.mergeTitle(for: actionTargets),
+            merge: { store.toggleMerge(pageIDs: actionTargets) }
         ))
         .sheet(isPresented: $isEditingCustomRatio) {
             CustomRatioSheet(current: store.state.cropAspectRatio) { ratio in
@@ -306,6 +308,9 @@ private struct AppliedBadge: View {
         var lines: [String] = []
         if !result.createdFiles.isEmpty {
             lines.append("New files: " + result.createdFiles.joined(separator: ", "))
+        }
+        if !result.merged.isEmpty {
+            lines.append("New PDF: " + result.merged.map(\.file).joined(separator: ", "))
         }
         if !result.trashedFiles.isEmpty {
             lines.append("Moved to Trash: " + result.trashedFiles.joined(separator: ", "))

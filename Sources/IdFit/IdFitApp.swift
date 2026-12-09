@@ -125,6 +125,8 @@ struct PageActions {
     /// Only the page being framed can be levelled: it reads that page's text.
     var canLevel: Bool
     var level: () -> Void
+    var mergeTitle: String
+    var merge: () -> Void
 }
 
 struct FocusedPageActionsKey: FocusedValueKey {
@@ -164,6 +166,10 @@ struct DocumentCommands: Commands {
                 .disabled(pages?.canSelectAll != true)
             Button(pages?.duplicateTitle ?? "Duplicate Page") { pages?.duplicate() }
                 .keyboardShortcut("d", modifiers: .command)
+                .disabled(pages?.hasTargets != true)
+            // ⌘P, P for PDF. The app prints nothing, so the key is free.
+            Button(pages?.mergeTitle ?? "Combine into PDF") { pages?.merge() }
+                .keyboardShortcut("p", modifiers: .command)
                 .disabled(pages?.hasTargets != true)
             Divider()
             // ⌘T, T for text: an L beside ⌘L that turns the page a quarter
@@ -211,6 +217,8 @@ struct DocumentCommands: Commands {
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(store?.canSave != true)
         }
+        // Printing is not something the app does, and ⌘P is combining.
+        CommandGroup(replacing: .printItem) {}
         CommandGroup(replacing: .importExport) {
             Button("Export…") { store?.isPresentingExport = true }
                 .keyboardShortcut("e", modifiers: .command)
