@@ -166,9 +166,10 @@ struct DocumentCommands: Commands {
                 .keyboardShortcut("d", modifiers: .command)
                 .disabled(pages?.hasTargets != true)
             Divider()
-            // ⌥⌘L: L for level, beside ⌘L that turns the page a quarter.
+            // ⌘T, T for text: an L beside ⌘L that turns the page a quarter
+            // was one modifier away from the wrong action.
             Button("Level by Text") { pages?.level() }
-                .keyboardShortcut("l", modifiers: [.command, .option])
+                .keyboardShortcut("t", modifiers: .command)
                 .disabled(pages?.canLevel != true)
             Button("Rotate Left") { pages?.rotate(-90) }
                 .keyboardShortcut("l", modifiers: .command)

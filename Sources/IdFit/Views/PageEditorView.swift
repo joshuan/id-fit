@@ -317,7 +317,7 @@ struct PageEditorView: View {
             }
             .buttonStyle(.borderless)
             .disabled(store.isLevelling)
-            .help("Turn the page so its lines of text run level (⌥⌘L)")
+            .help("Turn the page so its lines of text run level (⌘T)")
 
             Button {
                 if let page { store.setTilt(0, forPageID: page.id) }
