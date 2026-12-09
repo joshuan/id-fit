@@ -12,6 +12,14 @@ struct IdFitApp: App {
         WindowGroup(for: URL.self) { $folder in
             DocumentWindow(folder: folder)
         }
+        // Launching opens nothing, a crash and a forced quit included: windows
+        // macOS put back came back empty, on the welcome screen, and stood in
+        // front of the folder that was actually being opened.
+        .restorationBehavior(.disabled)
+        // Files and folders from outside are the app delegate's to place. Left
+        // to SwiftUI as well, a running app gained an empty window for every
+        // one of them — and a cold start from Finder got no window at all.
+        .handlesExternalEvents(matching: [])
         .commands { DocumentCommands() }
     }
 }
@@ -31,12 +39,6 @@ struct DocumentWindow: View {
             // something inside the view to take keyboard focus, and a window
             // showing a grid of pages may never have any.
             .focusedSceneValue(\.documentStore, store)
-            // Finder's "Open With" and `open -b …` arrive here. Left to the
-            // app delegate instead, macOS opens a window for the request and
-            // SwiftUI opens another one beside it.
-            .onOpenURL { url in
-                Task { await store.openFolderOrParent(of: url) }
-            }
             .task {
                 let documents = OpenDocuments.shared
                 documents.register(store)
@@ -50,16 +52,22 @@ struct DocumentWindow: View {
                 }
                 if let folder {
                     await store.openFolderOrParent(of: folder)
-                } else if let waiting = (NSApp.delegate as? AppDelegate)?.takePendingFolder() {
+                } else if let waiting = documents.takePendingFolder() {
                     // Handed over before there was any window to put it in —
-                    // from the command line at launch, or by the Services
-                    // menu while the app had none open.
+                    // from Finder or the command line as the app starts, or
+                    // while it had every window closed. Asked for from another
+                    // app, so this window comes forward now that it exists.
+                    NSApp.activate()
                     await store.openFolderOrParent(of: waiting)
                 }
             }
             // Edits that never reached the files are offered to them before
             // the window goes; answering Apply closes it once they are in.
-            .background(WindowCloseGuard { close in
+            .background(WindowCloseGuard(onAttach: { window in
+                // Which window holds which folder, so a folder asked for again
+                // brings its window forward instead of opening a second.
+                OpenDocuments.shared.attach(window, to: store)
+            }) { close in
                 guard store.hasEditsToApply, !store.isExporting, !store.isLoading else { return true }
                 switch ApplyBeforeClosingPrompt.ask(folderName: store.folderName, changeCount: store.changesToApply) {
                 case .cancel:
@@ -205,10 +213,15 @@ struct DocumentCommands: Commands {
                 .disabled(store == nil)
             // SwiftUI leaves the File menu without a Close of its own, and a
             // window that cannot be closed from the menu is not a window.
-            // Sent down the responder chain rather than to `NSApp.keyWindow`,
-            // which is nil whenever the app is not the active one.
+            // Routed through the window's close guard, which asks about
+            // pending edits; down the responder chain only when there is no
+            // window to name, `keyWindow` being nil while the app is inactive.
             Button("Close") {
-                NSApp.sendAction(#selector(NSWindow.performClose(_:)), to: nil, from: nil)
+                if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+                    CloseInterceptor.requestClose(window)
+                } else {
+                    NSApp.sendAction(#selector(NSWindow.performClose(_:)), to: nil, from: nil)
+                }
             }
             .keyboardShortcut("w", modifiers: .command)
         }
@@ -241,8 +254,6 @@ struct DocumentCommands: Commands {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// A folder can arrive before there is any window to put it in.
-    private var pendingURL: URL?
 
     private let serviceProvider = ServiceProvider()
 
@@ -267,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // time a new one was opened.
         if let path = CommandLine.arguments.dropFirst().first,
            FileManager.default.fileExists(atPath: path) {
-            pendingURL = URL(fileURLWithPath: path)
+            OpenDocuments.shared.pendingFolder = URL(fileURLWithPath: path)
         }
 
         Task { await UpdateController.shared.checkIfDue() }
@@ -319,24 +330,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// A folder gets a window of its own, the way opening a document does,
     /// unless it is already open in one.
-    private func open(_ url: URL) {
-        let documents = OpenDocuments.shared
-        if documents.window(showing: url) != nil {
-            NSApp.activate(ignoringOtherApps: true)
-            return
+    /// Finder's *Open With*, `open -a`, and a file dropped on the Dock icon.
+    ///
+    /// Taken here rather than by SwiftUI: a `WindowGroup` that presents a value
+    /// makes no window for a file it is asked to open when it has none open,
+    /// so a cold start from Finder left the app running with no window at all.
+    /// Several files from one folder are one folder.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        var seen: Set<URL> = []
+        for url in urls {
+            let folder = Self.folder(for: url)
+            guard seen.insert(folder.standardizedFileURL).inserted else { continue }
+            open(folder)
         }
-        guard let openWindow = documents.openWindow else {
-            pendingURL = url
-            return
-        }
-        openWindow(url)
     }
 
-    /// Handed to the first window to appear, for whatever arrived before there
-    /// was one.
-    func takePendingFolder() -> URL? {
-        defer { pendingURL = nil }
-        return pendingURL
+    /// A file opens the folder it is in.
+    private static func folder(for url: URL) -> URL {
+        var isDirectory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+        return exists && !isDirectory.boolValue ? url.deletingLastPathComponent() : url
+    }
+
+    /// Always brought to the front: it was asked for from another app, and a
+    /// window opened behind Finder reads as nothing having happened.
+    private func open(_ url: URL) {
+        let folder = Self.folder(for: url)
+        let documents = OpenDocuments.shared
+        NSApp.activate()
+        if let store = documents.window(showing: folder) {
+            documents.bringToFront(store)
+            return
+        }
+        // A window still on the welcome screen is waiting for exactly this.
+        if let store = documents.welcomeStore {
+            documents.bringToFront(store)
+            Task { await store.openFolder(folder) }
+            return
+        }
+        guard documents.hasVisibleWindow, let openWindow = documents.openWindow else {
+            // No window to make one from: none made yet, as the app starts to
+            // open a file, or every one closed — and the action a closed window
+            // lent is no longer heard. One is asked for, and takes this folder.
+            documents.pendingFolder = folder
+            Task { @MainActor in Self.makeFirstWindow() }
+            return
+        }
+        openWindow(folder)
+    }
+
+    /// The File menu's New Window, which is the one way to make a SwiftUI
+    /// window without a window to make it from.
+    private static func makeFirstWindow() {
+        guard !OpenDocuments.shared.hasVisibleWindow else { return }
+        for item in NSApp.mainMenu?.items ?? [] {
+            guard let menu = item.submenu,
+                  let index = menu.items.firstIndex(where: {
+                      $0.keyEquivalent == "n" && $0.keyEquivalentModifierMask == .command
+                  })
+            else { continue }
+            menu.performActionForItem(at: index)
+            return
+        }
     }
 }
 
@@ -391,3 +446,4 @@ final class ServiceProvider: NSObject {
         onOpen?(url)
     }
 }
+
