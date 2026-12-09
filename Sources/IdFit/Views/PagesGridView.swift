@@ -10,7 +10,7 @@ struct PagesGridView: View {
     /// Opens a page in the editor.
     let onOpen: (UUID) -> Void
     /// Sends these pages' files to the Trash.
-    let onTrash: ([UUID]) -> Void
+    let onToggleDeletion: ([UUID]) -> Void
     let onApply: (Set<UUID>) -> Void
 
     @State private var drag: DragState?
@@ -194,7 +194,9 @@ struct PagesGridView: View {
                 // only forgets the page that was pointing at it.
                 Button("Remove Page", role: .destructive) { store.removePage(id: page.id) }
             } else {
-                Button(trashTitle(for: page), role: .destructive) { onTrash(targets(for: page)) }
+                Button(store.deletionTitle(for: targets(for: page)), role: .destructive) {
+                    onToggleDeletion(targets(for: page))
+                }
             }
         }
         .gesture(dragGesture(for: page))
@@ -213,20 +215,11 @@ struct PagesGridView: View {
     }
 
     private func canApply(_ ids: Set<UUID>) -> Bool {
-        let division = OriginalsWriter.divide(store.state.pages, pageIDs: ids)
-        return !division.applied.isEmpty || !division.spilled.isEmpty
+        !OriginalsWriter.divide(store.state.pages, pageIDs: ids).isEmpty
     }
 
     private func rotateTitle(_ base: String, page: Page) -> String {
         selectionApplies(to: page) ? "\(base) (\(selection.count) pages)" : base
-    }
-
-    /// Counted in files rather than pages: a scan two pages stand on leaves
-    /// with both of them, and one PDF holds however many pages it holds.
-    private func trashTitle(for page: Page) -> String {
-        let ids = Set(targets(for: page))
-        let files = Set(store.state.pages.filter { ids.contains($0.id) }.map(\.source.file))
-        return files.count > 1 ? "Move \(files.count) Files to Trash" : "Move File to Trash"
     }
 
     /// A click selects, the way it does in Finder; a double click opens the

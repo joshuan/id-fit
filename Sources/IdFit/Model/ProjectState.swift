@@ -81,6 +81,13 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
     /// Mutually exclusive with `quad`, which already carries any tilt in its
     /// corners: while a page is straightened this stays 0.
     var tilt: Double
+    /// Marked for deletion, which happens on the next apply rather than at
+    /// once: a page often shares its scan with a duplicate, or its PDF with
+    /// other pages, and only the apply can say what deleting it means for the
+    /// file — the file to the Trash, the page cut out of its PDF, or nothing
+    /// but the page leaving the document. Until then it is shown crossed out,
+    /// left out of exports, and can be taken back.
+    var isDeleted: Bool
 
     init(
         id: UUID = UUID(),
@@ -92,7 +99,8 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         quad: DocumentQuad? = nil,
         tilt: Double = 0,
         ignoresSharedRatio: Bool = false,
-        composition: PartComposition? = nil
+        composition: PartComposition? = nil,
+        isDeleted: Bool = false
     ) {
         self.id = id
         self.source = source
@@ -104,12 +112,14 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         self.tilt = tilt
         self.ignoresSharedRatio = ignoresSharedRatio
         self.composition = composition
+        self.isDeleted = isDeleted
     }
 
     // Spelled out because writing both halves of Codable by hand stops the
     // compiler from working them out.
     private enum CodingKeys: String, CodingKey {
         case id, source, rotation, crop, autoDetected, transposedRatio, quad, tilt, ignoresSharedRatio, composition
+        case isDeleted = "deleted"
     }
 
     init(from decoder: Decoder) throws {
@@ -124,6 +134,7 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         self.tilt = try container.decodeIfPresent(Double.self, forKey: .tilt) ?? 0
         self.ignoresSharedRatio = try container.decodeIfPresent(Bool.self, forKey: .ignoresSharedRatio) ?? false
         self.composition = try container.decodeIfPresent(PartComposition.self, forKey: .composition)
+        self.isDeleted = try container.decodeIfPresent(Bool.self, forKey: .isDeleted) ?? false
     }
 
     /// Written by hand only so that an untilted page — which is nearly every
@@ -140,6 +151,7 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         if tilt != 0 { try container.encode(tilt, forKey: .tilt) }
         if ignoresSharedRatio { try container.encode(true, forKey: .ignoresSharedRatio) }
         try container.encodeIfPresent(composition, forKey: .composition)
+        if isDeleted { try container.encode(true, forKey: .isDeleted) }
     }
 }
 

@@ -16,6 +16,24 @@ struct ApplyToOriginalsSheet: View {
 
     private var editedCount: Int { Set(division.applied.map(\.source.file)).count }
 
+    private var deletionText: String? {
+        let removal = division.removal
+        guard !removal.isEmpty else { return nil }
+        var parts: [String] = []
+        if !removal.trashed.isEmpty {
+            parts.append("\(removal.trashed.count) file(s) will go to the Trash: "
+                + removal.trashed.keys.sorted().joined(separator: ", ") + ".")
+        }
+        for (file, pages) in removal.cut.sorted(by: { $0.key < $1.key }) {
+            let count = Set(pages.compactMap(\.source.pdfPage)).count
+            parts.append("\(count) page(s) will be cut from \(file); a PDF left with no pages goes to the Trash.")
+        }
+        if !removal.forgotten.isEmpty {
+            parts.append("\(removal.forgotten.count) duplicated page(s) will leave the document; their scans stay, since other pages use them.")
+        }
+        return parts.joined(separator: " ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label(pageIDs == nil ? "Apply Changes to Original Files" : "Apply Selected Pages to Originals",
@@ -23,8 +41,17 @@ struct ApplyToOriginalsSheet: View {
                 .font(.headline)
                 .foregroundStyle(.orange)
 
-            Text("\(editedCount) source file(s) in “\(store.folderName)” will be rewritten with their edits applied, including combined parts. Filenames and formats stay the same. This cannot be undone from inside the app.")
-                .fixedSize(horizontal: false, vertical: true)
+            if editedCount > 0 {
+                Text("\(editedCount) source file(s) in “\(store.folderName)” will be rewritten with their edits applied, including combined parts. Filenames and formats stay the same. This cannot be undone from inside the app.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            // Deleting, said file by file: what goes to the Trash, what is cut
+            // out of a PDF, and what only leaves the document.
+            if let deletion = deletionText {
+                Text(deletion)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             // Said before it happens: the folder is about to gain files
             // nobody named, and the reason is worth one sentence.
@@ -38,7 +65,7 @@ struct ApplyToOriginalsSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if editedCount > 0 {
+            if editedCount > 0 || !division.removal.cut.isEmpty {
                 Toggle("Keep untouched copies in \(OriginalsWriter.backupFolderName)", isOn: $makeBackup)
             }
 
@@ -52,7 +79,7 @@ struct ApplyToOriginalsSheet: View {
                     Task { await store.applyToOriginals(pageIDs: ids, makeBackup: backup) }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(editedCount == 0 && division.spilled.isEmpty)
+                .disabled(division.isEmpty)
             }
         }
         .padding(20)

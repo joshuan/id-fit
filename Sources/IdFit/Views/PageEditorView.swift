@@ -406,6 +406,18 @@ struct PageEditorView: View {
                 .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .top) {
+            if page?.isDeleted == true {
+                Label("Deleted when changes are applied — ⌘⌫ restores it", systemImage: "trash")
+                    .font(.callout)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.red.opacity(0.85), in: Capsule())
+                    .foregroundStyle(.white)
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
+            }
+        }
         .clipped()
         // The canvas is a dark surface whatever the system appearance, so
         // anything standing on it — the hint, a spinner, a missing-file

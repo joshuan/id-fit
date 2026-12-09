@@ -86,6 +86,19 @@ struct PageCell: View {
                 }
             }
             .frame(height: layout.pictureHeight)
+            // Marked for deletion: still there until the apply, so still shown,
+            // but faded and labelled so it reads as on its way out.
+            .opacity(page.isDeleted && layout != .result ? 0.35 : 1)
+            .overlay {
+                if page.isDeleted && layout != .result {
+                    Image(systemName: "trash.fill")
+                        .font(layout == .grid ? .title : .body)
+                        .foregroundStyle(.white)
+                        .padding(layout == .grid ? 10 : 5)
+                        .background(.red.opacity(0.85), in: Circle())
+                        .help("Deleted when changes are applied")
+                }
+            }
             .overlay(alignment: .topLeading) {
                 if layout != .result { badge }
             }

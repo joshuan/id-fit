@@ -48,7 +48,7 @@ struct WorkspaceView: View {
                     selection: $selection,
                     selectionAnchor: $selectionAnchor,
                     onOpen: { open($0) },
-                    onTrash: { moveToTrash($0) },
+                    onToggleDeletion: { toggleDeletion($0) },
                     onApply: { confirmApply(pageIDs: $0) }
                 )
                 .transition(.opacity)
@@ -62,9 +62,9 @@ struct WorkspaceView: View {
         // give anything inside it keyboard focus.
         .focusedSceneValue(\.pageActions, PageActions(
             hasTargets: !actionTargets.isEmpty,
-            trashTitle: trashTitle,
+            deleteTitle: store.deletionTitle(for: actionTargets),
             rotate: { store.rotatePages(ids: actionTargets, by: $0) },
-            moveToTrash: { moveToTrash(actionTargets) },
+            toggleDeletion: { toggleDeletion(actionTargets) },
             partCount: editedPage.flatMap { id in
                 store.state.pages.first(where: { $0.id == id }).map { $0.composition?.partCount ?? 1 }
             },
@@ -159,37 +159,16 @@ struct WorkspaceView: View {
         return store.state.pages.map(\.id).filter(selection.contains)
     }
 
-    /// Names what will actually leave the folder — files, not pages, since a
-    /// scan standing behind two pages leaves with both of them.
-    private var trashTitle: String {
-        let targets = Set(actionTargets)
-        let files = Set(store.state.pages.filter { targets.contains($0.id) }.map(\.source.file))
-        return files.count > 1 ? "Move \(files.count) Files to Trash" : "Move File to Trash"
-    }
-
-    private func moveToTrash(_ ids: [UUID]) {
-        guard !ids.isEmpty else { return }
-        // Where the framed page sits now, so framing can carry on from the
-        // same place once it is gone.
-        let framedIndex = editedPage.flatMap { id in
-            store.state.pages.firstIndex { $0.id == id }
-        }
-        guard store.moveToTrash(pageIDs: ids) > 0 else { return }
-
-        let remaining = Set(store.state.pages.map(\.id))
-        selection.formIntersection(remaining)
-        if let anchor = selectionAnchor, !remaining.contains(anchor) { selectionAnchor = nil }
-
-        // Only when the page that was being framed is one of the ones that
-        // went: deleting from the grid leaves the editor closed.
-        guard let framedIndex, editedPage == nil else { return }
-        if store.state.pages.isEmpty {
-            close()
-        } else {
-            // The page that slid into its place, or the last one if it was at
-            // the end of the document.
-            editingPageID = store.state.pages[min(framedIndex, store.state.pages.count - 1)].id
-        }
+    /// Marking the page being framed moves the editor on to the next page,
+    /// the way deleting one would: a run of unwanted scans is gone through
+    /// with ⌘⌫ alone. Taking a mark back stays where it is.
+    private func toggleDeletion(_ ids: [UUID]) {
+        let marked = store.toggleDeletion(pageIDs: ids)
+        guard marked, let editedPage,
+              let index = store.state.pages.firstIndex(where: { $0.id == editedPage }),
+              store.state.pages.count > 1 else { return }
+        let next = index + 1 < store.state.pages.count ? index + 1 : index - 1
+        editingPageID = store.state.pages[next].id
     }
 
     @ToolbarContentBuilder
@@ -327,6 +306,12 @@ private struct AppliedBadge: View {
         var lines: [String] = []
         if !result.createdFiles.isEmpty {
             lines.append("New files: " + result.createdFiles.joined(separator: ", "))
+        }
+        if !result.trashedFiles.isEmpty {
+            lines.append("Moved to Trash: " + result.trashedFiles.joined(separator: ", "))
+        }
+        if result.cutPages > 0 {
+            lines.append(result.cutPages == 1 ? "1 page cut from its PDF" : "\(result.cutPages) pages cut from PDFs")
         }
         if result.backupFolder != nil {
             lines.append("Copies in \(OriginalsWriter.backupFolderName)")

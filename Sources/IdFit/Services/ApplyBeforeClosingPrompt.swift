@@ -15,13 +15,14 @@ enum ApplyBeforeClosingPrompt {
         case cancel
     }
 
-    static func ask(folderName: String, fileCount: Int) -> Answer {
+    static func ask(folderName: String, changeCount: Int) -> Answer {
         let alert = NSAlert()
         alert.messageText = "Apply the changes in “\(folderName)” before closing?"
         alert.informativeText = """
-            \(fileCount == 1 ? "1 file has" : "\(fileCount) files have") edits that are not in \
-            the file yet. Applying rewrites them in place and keeps untouched copies in \
-            \(OriginalsWriter.backupFolderName).
+            \(changeCount == 1 ? "1 change is" : "\(changeCount) changes are") not in the files \
+            yet — crops, turns, pages marked for deletion. Applying rewrites the files in place, \
+            keeps untouched copies in \(OriginalsWriter.backupFolderName) and sends deleted \
+            scans to the Trash.
             """
         alert.addButton(withTitle: "Apply")
         let dontApply = alert.addButton(withTitle: "Don’t Apply")

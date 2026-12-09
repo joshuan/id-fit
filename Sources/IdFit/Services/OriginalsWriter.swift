@@ -21,6 +21,20 @@ enum OriginalsWriter {
         /// Where those pages point now. The document has to follow them, or it
         /// would still be two pages on one file with one framing between them.
         var newSources: [UUID: SourceRef] = [:]
+        /// Pages marked for deletion that are gone now, from the document as
+        /// well as — where nothing else stood on it — from the folder.
+        var removedPageIDs: Set<UUID> = []
+        /// Files sent to the Trash, in the order they went.
+        var trashedFiles: [String] = []
+        /// How many pages were cut out of PDFs that kept other pages.
+        var cutPages = 0
+        /// Pages of a PDF that had pages cut out of it sit at new indexes; the
+        /// document follows them here.
+        var movedSources: [SourceRef: SourceRef] = [:]
+
+        var changedAnything: Bool {
+            !changedFiles.isEmpty || !createdFiles.isEmpty || !removedPageIDs.isEmpty
+        }
     }
 
     /// Whether a page asks anything of its file at all.
@@ -40,10 +54,36 @@ enum OriginalsWriter {
         var applied: [Page] = []
         /// Pages that need a file of their own.
         var spilled: [Page] = []
+        /// What the pages marked for deletion take with them.
+        var removal = Removal()
+
+        var isEmpty: Bool { applied.isEmpty && spilled.isEmpty && removal.isEmpty }
     }
 
-    static func divide(_ pages: [Page], pageIDs: Set<UUID>? = nil) -> Division {
-        let selected = pageIDs ?? Set(pages.map(\.id))
+    /// Deleting a page means different things to its file, depending on what
+    /// else stands on it once the page is gone.
+    struct Removal: Sendable {
+        /// Pages whose source another page keeps: they only leave the document.
+        var forgotten: [Page] = []
+        /// Image files nobody stands on any more, with the pages leaving with
+        /// them.
+        var trashed: [String: [Page]] = [:]
+        /// PDF pages nobody stands on any more, by file. A PDF that would be
+        /// left with no pages at all goes to the Trash instead.
+        var cut: [String: [Page]] = [:]
+
+        var isEmpty: Bool { forgotten.isEmpty && trashed.isEmpty && cut.isEmpty }
+        var pageCount: Int { forgotten.count + trashed.values.map(\.count).reduce(0, +) + cut.values.map(\.count).reduce(0, +) }
+    }
+
+    static func divide(_ allPages: [Page], pageIDs: Set<UUID>? = nil) -> Division {
+        let selected = pageIDs ?? Set(allPages.map(\.id))
+        // A page marked for deletion takes no part in deciding who keeps a
+        // file: the duplicate it leaves behind becomes the file's only page.
+        // Unless it is not being applied now, in which case it is still there.
+        let leaving = allPages.filter { $0.isDeleted && selected.contains($0.id) }
+        let leavingIDs = Set(leaving.map(\.id))
+        let pages = allPages.filter { !leavingIDs.contains($0.id) }
         // Unselected pages keep both their source and their pending edits.
         // A selected framing sharing their source gets its own file instead.
         // A page explicitly reset with Esc also keeps its untouched source.
@@ -75,7 +115,23 @@ enum OriginalsWriter {
                 division.spilled.append(page)
             }
         }
+        division.removal = removal(of: leaving, survivors: pages)
         return division
+    }
+
+    private static func removal(of leaving: [Page], survivors: [Page]) -> Removal {
+        let kept = Set(survivors.map(\.source))
+        var removal = Removal()
+        for page in leaving {
+            if kept.contains(page.source) {
+                removal.forgotten.append(page)
+            } else if page.source.pdfPage == nil {
+                removal.trashed[page.source.file, default: []].append(page)
+            } else {
+                removal.cut[page.source.file, default: []].append(page)
+            }
+        }
+        return removal
     }
 
     static func apply(
@@ -87,10 +143,10 @@ enum OriginalsWriter {
     ) throws -> Result {
         let division = divide(pages, pageIDs: pageIDs)
         let edited = division.applied
-        guard !edited.isEmpty || !division.spilled.isEmpty else { return Result() }
+        guard !division.isEmpty else { return Result() }
 
         var backupFolder: URL?
-        if makeBackup && !edited.isEmpty {
+        if makeBackup && (!edited.isEmpty || !division.removal.cut.isEmpty) {
             let url = folder.appendingPathComponent(backupFolderName, isDirectory: true)
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             backupFolder = url
@@ -164,7 +220,76 @@ enum OriginalsWriter {
             }
         }
 
+        // Deleting comes last: the edits above rewrite PDF pages where they
+        // stand, and cutting pages out first would move them from under it.
+        remove(division.removal, from: pages, in: folder, backupFolder: backupFolder, into: &result)
         return result
+    }
+
+    // MARK: - Deleting
+
+    private static func remove(
+        _ removal: Removal,
+        from pages: [Page],
+        in folder: URL,
+        backupFolder: URL?,
+        into result: inout Result
+    ) {
+        result.removedPageIDs.formUnion(removal.forgotten.map(\.id))
+
+        var trashing = removal.trashed
+        for (file, leaving) in removal.cut.sorted(by: { $0.key < $1.key }) {
+            let url = folder.appendingPathComponent(file)
+            guard let document = PDFDocument(url: url) else {
+                result.failures.append(file)
+                continue
+            }
+            let indexes = Set(leaving.compactMap(\.source.pdfPage))
+                .filter { $0 >= 0 && $0 < document.pageCount }
+            // Nothing would be left of it: the file goes, rather than staying
+            // behind as a PDF with no pages.
+            if indexes.count >= document.pageCount {
+                trashing[file, default: []].append(contentsOf: leaving)
+                continue
+            }
+            for index in indexes.sorted(by: >) { document.removePage(at: index) }
+            do {
+                try replaceFile(at: url, backupFolder: backupFolder) { temp in
+                    guard document.write(to: temp) else {
+                        throw ImageWriter.WriteError.encodingFailed(file)
+                    }
+                }
+            } catch {
+                result.failures.append(file)
+                continue
+            }
+            result.cutPages += indexes.count
+            result.removedPageIDs.formUnion(leaving.map(\.id))
+            // Every page after a cut one has moved up by however many were cut
+            // before it — the document's other pages on this file included.
+            let original = document.pageCount + indexes.count
+            for index in 0..<original where !indexes.contains(index) {
+                let shift = indexes.filter { $0 < index }.count
+                guard shift > 0 else { continue }
+                result.movedSources[SourceRef(file: file, pdfPage: index)] =
+                    SourceRef(file: file, pdfPage: index - shift)
+            }
+        }
+
+        for (file, leaving) in trashing.sorted(by: { $0.key < $1.key }) {
+            let url = folder.appendingPathComponent(file)
+            do {
+                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            } catch {
+                // Already gone is where it was being sent.
+                guard !FileManager.default.fileExists(atPath: url.path) else {
+                    result.failures.append(file)
+                    continue
+                }
+            }
+            result.trashedFiles.append(file)
+            result.removedPageIDs.formUnion(leaving.map(\.id))
+        }
     }
 
     // MARK: - Copies for pages that share a scan

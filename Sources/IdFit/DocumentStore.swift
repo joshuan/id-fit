@@ -276,59 +276,30 @@ final class DocumentStore {
         scheduleSave()
     }
 
-    /// Sends the files behind these pages to the Trash and drops every page
-    /// standing on them.
-    ///
-    /// Deleting is asked for, like exporting and applying are, and then done
-    /// without a second question: the Trash *is* the confirmation. Finder
-    /// answers ⌘⌫ the same way, and a scan that was not meant to go is still
-    /// sitting there to be put back.
-    ///
-    /// What goes is a file, so everything resting on it goes too — both halves
-    /// of a duplicated scan, and every page of a named PDF. A page left
-    /// pointing at a trashed file would only come back as missing, which is a
-    /// worse answer than the one that was asked for.
-    @discardableResult
-    func moveToTrash(pageIDs ids: [UUID]) -> Int {
-        guard let folderURL, !ids.isEmpty else { return 0 }
+    /// What ⌘⌫ would do to these pages, for its menu item.
+    func deletionTitle(for ids: [UUID]) -> String {
         let wanted = Set(ids)
-        let files = Set(state.pages.filter { wanted.contains($0.id) }.map(\.source.file))
-        guard !files.isEmpty else { return 0 }
+        let pages = state.pages.filter { wanted.contains($0.id) }
+        let verb = !pages.isEmpty && pages.allSatisfy(\.isDeleted) ? "Restore" : "Delete"
+        return pages.count > 1 ? "\(verb) \(pages.count) Pages" : "\(verb) Page"
+    }
 
-        var trashed: Set<String> = []
-        var failures: [String] = []
-        for file in files.sorted() {
-            let url = folderURL.appendingPathComponent(file)
-            do {
-                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
-                trashed.insert(file)
-            } catch {
-                // A file that is not there any more has arrived where it was
-                // being sent — a page whose file went missing while the folder
-                // was open deletes rather than complaining.
-                if FileManager.default.fileExists(atPath: url.path) {
-                    failures.append(file)
-                } else {
-                    trashed.insert(file)
-                }
-            }
-        }
-
-        let removed = state.pages.filter { trashed.contains($0.source.file) }
-        if !removed.isEmpty {
-            state.pages.removeAll { trashed.contains($0.source.file) }
-            for page in removed {
-                detectedQuads[page.id] = nil
-                sourceSizes[page.source] = nil
-                missingSources.remove(page.source)
-            }
-            scheduleSave()
-        }
-
-        if !failures.isEmpty {
-            lastError = "Could not move to the Trash: \(failures.joined(separator: ", "))"
-        }
-        return removed.count
+    /// Marks pages for deletion, or takes the mark back when every one of them
+    /// already carries it — ⌘⌫ both ways. Answers whether they are marked now.
+    ///
+    /// Nothing leaves the folder here. Deleting is done by the next apply,
+    /// which is the only place that knows what it means for the file: a
+    /// duplicate just leaves the document, a page alone on its scan sends the
+    /// scan to the Trash, and a page of a PDF is cut out of it.
+    @discardableResult
+    func toggleDeletion(pageIDs ids: [UUID]) -> Bool {
+        let wanted = Set(ids)
+        let targets = state.pages.indices.filter { wanted.contains(state.pages[$0].id) }
+        guard !targets.isEmpty else { return false }
+        let mark = !targets.allSatisfy { state.pages[$0].isDeleted }
+        for index in targets { state.pages[index].isDeleted = mark }
+        scheduleSave()
+        return mark
     }
 
     func removeMissingPages() {
@@ -1050,7 +1021,8 @@ final class DocumentStore {
         lastError = nil
         lastExport = nil
 
-        let pages = state.pages
+        // Marked for deletion means not part of the document any more.
+        let pages = state.pages.filter { !$0.isDeleted }
         let ratio = sharedRatio
         let options = exportOptions
         do {
@@ -1117,7 +1089,7 @@ final class DocumentStore {
         lastError = nil
         lastExport = nil
 
-        let pages = state.pages
+        let pages = state.pages.filter { !$0.isDeleted }
         let ratio = sharedRatio
         do {
             let result = try await Task.detached(priority: .userInitiated) {
@@ -1189,8 +1161,7 @@ final class DocumentStore {
     /// explicit confirmation.
     func applyToOriginals(pageIDs: Set<UUID>? = nil, makeBackup: Bool) async {
         guard let folderURL, !isLoading, !isExporting else { return }
-        let division = OriginalsWriter.divide(state.pages, pageIDs: pageIDs)
-        guard !division.applied.isEmpty || !division.spilled.isEmpty else { return }
+        guard !OriginalsWriter.divide(state.pages, pageIDs: pageIDs).isEmpty else { return }
         cancelDetection()
         isExporting = true
         isApplying = true
@@ -1231,6 +1202,16 @@ final class DocumentStore {
                 state.pages[index].ignoresSharedRatio = true
                 detectedQuads[state.pages[index].id] = nil
             }
+            // Deleted pages leave the document, and the pages of a PDF that
+            // lost some follow their own to where they sit now.
+            for id in result.removedPageIDs { detectedQuads[id] = nil }
+            state.pages.removeAll { result.removedPageIDs.contains($0.id) }
+            for index in state.pages.indices {
+                if let moved = result.movedSources[state.pages[index].source] {
+                    state.pages[index].source = moved
+                }
+            }
+            missingSources = missingSources.filter { source in state.pages.contains { $0.source == source } }
 
             ThumbnailProvider.shared.invalidate()
             SourceGeometry.shared.invalidate()
@@ -1246,7 +1227,7 @@ final class DocumentStore {
             }
             // A run that rewrote nothing has nothing to announce: saying
             // "changes applied" over a count of zero reads as success.
-            if !result.changedFiles.isEmpty || !result.createdFiles.isEmpty { lastApplyResult = result }
+            if result.changedAnything { lastApplyResult = result }
         } catch {
             lastError = "Could not apply changes: \(error.localizedDescription)"
         }
@@ -1254,16 +1235,14 @@ final class DocumentStore {
 
     /// Whether anything in the document would change a file if applied — the
     /// same question the Apply button and the closing prompt ask.
-    var hasEditsToApply: Bool {
-        let division = OriginalsWriter.divide(state.pages)
-        return !division.applied.isEmpty || !division.spilled.isEmpty
-    }
+    var hasEditsToApply: Bool { !OriginalsWriter.divide(state.pages).isEmpty }
 
-    /// The files an apply of everything would rewrite or create, for asking
-    /// about it.
-    var filesToApply: Int {
+    /// How many things an apply of everything would do — files rewritten or
+    /// created, pages deleted — for asking about it.
+    var changesToApply: Int {
         let division = OriginalsWriter.divide(state.pages)
         return Set(division.applied.map(\.source.file)).count + division.spilled.count
+            + division.removal.pageCount
     }
 
     /// Applies everything on the way out of the window, backups kept, and

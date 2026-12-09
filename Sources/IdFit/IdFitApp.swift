@@ -61,7 +61,7 @@ struct DocumentWindow: View {
             // the window goes; answering Apply closes it once they are in.
             .background(WindowCloseGuard { close in
                 guard store.hasEditsToApply, !store.isExporting, !store.isLoading else { return true }
-                switch ApplyBeforeClosingPrompt.ask(folderName: store.folderName, fileCount: store.filesToApply) {
+                switch ApplyBeforeClosingPrompt.ask(folderName: store.folderName, changeCount: store.changesToApply) {
                 case .cancel:
                     return false
                 case .dontApply:
@@ -107,11 +107,10 @@ extension FocusedValues {
 /// window hands the menu a way to ask rather than the menu reaching in.
 struct PageActions {
     var hasTargets: Bool
-    /// Says how many files a delete would really take, since a scan standing
-    /// behind two pages leaves with both.
-    var trashTitle: String
+    /// "Delete" or "Restore", and how many pages.
+    var deleteTitle: String
     var rotate: (Int) -> Void
-    var moveToTrash: () -> Void
+    var toggleDeletion: () -> Void
     var partCount: Int?
     var setPartCount: (Int) -> Void
     var canCycleParts: Bool
@@ -178,8 +177,8 @@ struct DocumentCommands: Commands {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(pages?.hasTargets != true)
             Divider()
-            Button(pages?.trashTitle ?? "Move File to Trash", role: .destructive) {
-                pages?.moveToTrash()
+            Button(pages?.deleteTitle ?? "Delete Page", role: .destructive) {
+                pages?.toggleDeletion()
             }
             .keyboardShortcut(.delete, modifiers: .command)
             .disabled(pages?.hasTargets != true)
@@ -282,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let documents = OpenDocuments.shared
         var toApply: [DocumentStore] = []
         for store in documents.stores where store.hasEditsToApply && !store.isExporting && !store.isLoading {
-            switch ApplyBeforeClosingPrompt.ask(folderName: store.folderName, fileCount: store.filesToApply) {
+            switch ApplyBeforeClosingPrompt.ask(folderName: store.folderName, changeCount: store.changesToApply) {
             case .cancel: return .terminateCancel
             case .dontApply: break
             case .apply: toApply.append(store)
