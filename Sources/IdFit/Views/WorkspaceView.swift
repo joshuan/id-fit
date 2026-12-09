@@ -87,6 +87,14 @@ struct WorkspaceView: View {
                 } else {
                     selection = Set(store.state.pages.map(\.id))
                 }
+            },
+            duplicateTitle: actionTargets.count > 1 ? "Duplicate \(actionTargets.count) Pages" : "Duplicate Page",
+            duplicate: { duplicate(actionTargets) },
+            canLevel: editedPage.flatMap { id in
+                store.state.pages.first(where: { $0.id == id }).map { $0.quad == nil && $0.composition == nil }
+            } ?? false,
+            level: {
+                if let editedPage { Task { await store.levelByText(forPageID: editedPage) } }
             }
         ))
         .sheet(isPresented: $isEditingCustomRatio) {
@@ -111,6 +119,18 @@ struct WorkspaceView: View {
                 }
                 .transition(.opacity)
             }
+        }
+    }
+
+    /// The copies take over: the editor moves on to the copy, which is the
+    /// page about to be framed differently, and the grid selects them.
+    private func duplicate(_ ids: [UUID]) {
+        let copies = store.duplicatePages(ids: ids)
+        if editingPageID != nil {
+            editingPageID = copies.first
+        } else if !copies.isEmpty {
+            selection = Set(copies)
+            selectionAnchor = copies.last
         }
     }
 
@@ -266,10 +286,7 @@ struct WorkspaceView: View {
     /// Whether applying would do anything — asked of the writer, which counts
     /// a fine turn and a set of corners as edits too, and knows that a page
     /// sharing a scan has work to do even when it was never framed itself.
-    private var hasEdits: Bool {
-        let division = OriginalsWriter.divide(store.state.pages)
-        return !division.applied.isEmpty || !division.spilled.isEmpty
-    }
+    private var hasEdits: Bool { store.hasEditsToApply }
 }
 
 /// What the progress turns into once an apply has gone through: a checkmark

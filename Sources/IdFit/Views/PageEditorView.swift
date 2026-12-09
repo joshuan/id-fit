@@ -175,7 +175,7 @@ struct PageEditorView: View {
                 Divider()
 
                 Button("Duplicate Page") {
-                    if let page { store.duplicatePage(id: page.id) }
+                    if let page { pageID = store.duplicatePages(ids: [page.id]).first }
                 }
 
                 Divider()
@@ -309,6 +309,15 @@ struct PageEditorView: View {
             Text("°")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            Button {
+                if let page { Task { await store.levelByText(forPageID: page.id) } }
+            } label: {
+                Label("Level by Text", systemImage: "text.alignleft").labelStyle(.iconOnly)
+            }
+            .buttonStyle(.borderless)
+            .disabled(store.isLevelling)
+            .help("Turn the page so its lines of text run level (⌥⌘L)")
 
             Button {
                 if let page { store.setTilt(0, forPageID: page.id) }

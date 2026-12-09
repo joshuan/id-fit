@@ -240,7 +240,7 @@ import Testing
         let first = store.state.pages[0].id
         store.setPartCount(4, forPageID: first)
         for region in Self.regions { store.addPart(region, forPageID: first) }
-        store.duplicatePage(id: first)
+        store.duplicatePages(ids: [first])
         let second = store.state.pages[1].id
         store.cyclePartOrder(forPageID: second)
         let before = store.state.pages[0]

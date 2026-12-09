@@ -57,6 +57,26 @@ struct DocumentWindow: View {
                     await store.openFolderOrParent(of: waiting)
                 }
             }
+            // Edits that never reached the files are offered to them before
+            // the window goes; answering Apply closes it once they are in.
+            .background(WindowCloseGuard { close in
+                guard store.hasEditsToApply, !store.isExporting, !store.isLoading else { return true }
+                switch ApplyBeforeClosingPrompt.ask(folderName: store.folderName, fileCount: store.filesToApply) {
+                case .cancel:
+                    return false
+                case .dontApply:
+                    return true
+                case .apply:
+                    Task {
+                        guard await store.applyBeforeClosing() else { return }
+                        // Long enough for the checkmark to be seen: the window
+                        // is closing on the strength of it.
+                        try? await Task.sleep(for: .seconds(1.2))
+                        close()
+                    }
+                    return false
+                }
+            })
             .onDisappear {
                 // The window is already going, so there is nothing to cancel
                 // — but work that was never written out would go with it, and
@@ -101,6 +121,11 @@ struct PageActions {
     var selectAllTitle: String
     var canSelectAll: Bool
     var selectAll: () -> Void
+    var duplicateTitle: String
+    var duplicate: () -> Void
+    /// Only the page being framed can be levelled: it reads that page's text.
+    var canLevel: Bool
+    var level: () -> Void
 }
 
 struct FocusedPageActionsKey: FocusedValueKey {
@@ -138,7 +163,14 @@ struct DocumentCommands: Commands {
             Button(pages?.selectAllTitle ?? "Select All Pages") { pages?.selectAll() }
                 .keyboardShortcut("a", modifiers: .command)
                 .disabled(pages?.canSelectAll != true)
+            Button(pages?.duplicateTitle ?? "Duplicate Page") { pages?.duplicate() }
+                .keyboardShortcut("d", modifiers: .command)
+                .disabled(pages?.hasTargets != true)
             Divider()
+            // ⌥⌘L: L for level, beside ⌘L that turns the page a quarter.
+            Button("Level by Text") { pages?.level() }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(pages?.canLevel != true)
             Button("Rotate Left") { pages?.rotate(-90) }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(pages?.hasTargets != true)
@@ -241,8 +273,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Quitting with a folder that was never saved would take the work with
     /// it, so every window gets asked.
+    ///
+    /// Edits that never reached the files are offered to them first, window by
+    /// window, the same question closing one window asks. Those answered with
+    /// Apply are applied before the app lets go, and a failure among them
+    /// keeps it running, with the error on screen.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        OpenDocuments.shared.confirmClosingAll() ? .terminateNow : .terminateCancel
+        let documents = OpenDocuments.shared
+        var toApply: [DocumentStore] = []
+        for store in documents.stores where store.hasEditsToApply && !store.isExporting && !store.isLoading {
+            switch ApplyBeforeClosingPrompt.ask(folderName: store.folderName, fileCount: store.filesToApply) {
+            case .cancel: return .terminateCancel
+            case .dontApply: break
+            case .apply: toApply.append(store)
+            }
+        }
+        guard documents.confirmClosingAll(except: toApply) else { return .terminateCancel }
+        guard !toApply.isEmpty else { return .terminateNow }
+        Task {
+            var succeeded = true
+            for store in toApply where !(await store.applyBeforeClosing()) {
+                succeeded = false
+            }
+            if succeeded { try? await Task.sleep(for: .seconds(1.2)) }
+            NSApp.reply(toApplicationShouldTerminate: succeeded)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

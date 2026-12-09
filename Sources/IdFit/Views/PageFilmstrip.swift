@@ -61,7 +61,7 @@ struct PageFilmstrip: View {
         .buttonStyle(.plain)
         .help(page.source.displayName)
         .contextMenu {
-            Button("Duplicate Page") { store.duplicatePage(id: page.id) }
+            Button("Duplicate Page") { store.duplicatePages(ids: [page.id]) }
             Button("Rotate Left") { store.rotatePage(id: page.id, by: -90) }
             Button("Rotate Right") { store.rotatePage(id: page.id, by: 90) }
         }

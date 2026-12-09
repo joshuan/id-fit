@@ -234,21 +234,35 @@ final class DocumentStore {
         scheduleSave()
     }
 
-    /// Puts a second copy of a page right after it.
+    /// Puts a second copy of each page right after it, and answers with the
+    /// copies in document order.
     ///
     /// One scan often holds two pages of the finished document — a passport
     /// cover is both its front and its back — so the same file has to appear
     /// twice, each copy framed on its own half.
-    func duplicatePage(id: UUID) {
-        guard let index = state.pages.firstIndex(where: { $0.id == id }) else { return }
-        var copy = state.pages[index]
-        copy.id = UUID()
-        state.pages.insert(copy, at: index + 1)
-        // The copy starts from the same suggestion, and is not re-analysed.
-        if let quad = detectedQuads[id] {
-            detectedQuads[copy.id] = quad
+    @discardableResult
+    func duplicatePages(ids: [UUID]) -> [UUID] {
+        let wanted = Set(ids)
+        var copies: [UUID] = []
+        var index = 0
+        while index < state.pages.count {
+            let original = state.pages[index]
+            guard wanted.contains(original.id) else {
+                index += 1
+                continue
+            }
+            var copy = original
+            copy.id = UUID()
+            state.pages.insert(copy, at: index + 1)
+            // The copy starts from the same suggestion, and is not re-analysed.
+            if let quad = detectedQuads[original.id] {
+                detectedQuads[copy.id] = quad
+            }
+            copies.append(copy.id)
+            index += 2
         }
-        scheduleSave()
+        if !copies.isEmpty { scheduleSave() }
+        return copies
     }
 
     /// Drops a page from the document. Source files are never deleted — this
@@ -586,6 +600,34 @@ final class DocumentStore {
             refitTilt(pageAt: index)
         }
         scheduleSave()
+    }
+
+    /// Set while a page is being read for the lean of its text.
+    private(set) var isLevelling = false
+
+    /// Turns a page level by the lines of text on it (`TextLeveler`), rather
+    /// than by its paper edges the way detection does. The framing it reads is
+    /// the page's own, so a dark lid around the paper does not get a say.
+    func levelByText(forPageID id: UUID) async {
+        guard let folderURL, !isLevelling,
+              let page = state.pages.first(where: { $0.id == id }),
+              page.quad == nil, page.composition == nil else { return }
+        let region = page.crop.flatMap { crop in
+            sourceSizes[page.source].map {
+                TiltGeometry.derivedQuad(crop: crop, tilt: page.tilt, sourceSize: $0).boundingCrop
+            }
+        }
+        isLevelling = true
+        defer { isLevelling = false }
+        let source = page.source
+        let tilt = await Task.detached(priority: .userInitiated) {
+            TextLeveler.levelingTilt(for: source, in: folderURL, region: region)
+        }.value
+        guard let tilt else {
+            lastError = "No lines of text were found on this page to level it by."
+            return
+        }
+        setTilt(tilt, forPageID: id)
     }
 
     /// Whether a page's crop is the app's own answer to its tilt rather than
@@ -1210,6 +1252,34 @@ final class DocumentStore {
         }
     }
 
+    /// Whether anything in the document would change a file if applied — the
+    /// same question the Apply button and the closing prompt ask.
+    var hasEditsToApply: Bool {
+        let division = OriginalsWriter.divide(state.pages)
+        return !division.applied.isEmpty || !division.spilled.isEmpty
+    }
+
+    /// The files an apply of everything would rewrite or create, for asking
+    /// about it.
+    var filesToApply: Int {
+        let division = OriginalsWriter.divide(state.pages)
+        return Set(division.applied.map(\.source.file)).count + division.spilled.count
+    }
+
+    /// Applies everything on the way out of the window, backups kept, and
+    /// answers whether it went through. A window closed this way asks nothing
+    /// more: what mattered is in the files now, and the question about saving
+    /// a document would only stand between the user and the closing they
+    /// asked for.
+    func applyBeforeClosing() async -> Bool {
+        await applyToOriginals(makeBackup: true)
+        guard lastError == nil else { return false }
+        isClosingAfterApply = true
+        return true
+    }
+
+    @ObservationIgnored private var isClosingAfterApply = false
+
     /// Set for the length of an apply, so the progress says which of the two
     /// long actions is running.
     private(set) var isApplying = false
@@ -1281,7 +1351,7 @@ final class DocumentStore {
     /// Asks before work that was never written out is thrown away. Answers
     /// true when it is safe to carry on.
     func confirmDiscardingChanges(allowCancel: Bool = true) -> Bool {
-        guard hasUnsavedChanges, !hasDocument, folderURL != nil,
+        guard hasUnsavedChanges, !hasDocument, folderURL != nil, !isClosingAfterApply,
               let confirmDiscard else { return true }
         switch confirmDiscard(documentName, folderName, allowCancel) {
         case .save:

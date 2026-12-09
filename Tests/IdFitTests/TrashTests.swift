@@ -75,7 +75,7 @@ import Testing
         let store = DocumentStore()
         await store.openFolder(folder)
         let page = try #require(store.state.pages.first)
-        store.duplicatePage(id: page.id)
+        store.duplicatePages(ids: [page.id])
         #expect(store.state.pages.count == 2)
 
         #expect(store.moveToTrash(pageIDs: [page.id]) == 2)

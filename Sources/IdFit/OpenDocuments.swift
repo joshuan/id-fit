@@ -44,9 +44,12 @@ final class OpenDocuments {
 
     /// Asks every window about work that was never written out. One "Cancel"
     /// stops whatever was about to happen.
-    func confirmClosingAll() -> Bool {
-        for store in stores where !store.confirmDiscardingChanges() {
-            return false
+    ///
+    /// The windows in `except` are being applied on the way out, and are not
+    /// asked about saving on top of that.
+    func confirmClosingAll(except applying: [DocumentStore] = []) -> Bool {
+        for store in stores where !applying.contains(where: { $0 === store }) {
+            guard store.confirmDiscardingChanges() else { return false }
         }
         return true
     }

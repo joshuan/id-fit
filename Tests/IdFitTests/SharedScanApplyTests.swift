@@ -251,7 +251,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let first = store.state.pages[0].id
-        store.duplicatePage(id: first)
+        store.duplicatePages(ids: [first])
         let second = store.state.pages[1].id
         store.setCrop(topHalf, forPageID: first)
         store.setCrop(bottomHalf, forPageID: second)
@@ -344,7 +344,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let id = store.state.pages[0].id
-        store.duplicatePage(id: id)
+        store.duplicatePages(ids: [id])
         store.setCrop(topHalf, forPageID: id)
         store.resetPage(forPageID: store.state.pages[1].id)
         let reset = store.state.pages[1]
@@ -426,7 +426,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let original = try #require(store.state.pages.first)
-        store.duplicatePage(id: original.id)
+        store.duplicatePages(ids: [original.id])
         store.setCrop(topHalf, forPageID: store.state.pages[0].id)
         store.setCrop(bottomHalf, forPageID: store.state.pages[1].id)
 

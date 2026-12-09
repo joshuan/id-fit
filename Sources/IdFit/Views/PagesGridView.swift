@@ -153,7 +153,11 @@ struct PagesGridView: View {
                     .strokeBorder(Color.accentColor, lineWidth: 3)
             }
         }
-        .onTapGesture { click(page: page, at: index) }
+        // The double click is recognised alongside the single one rather than
+        // instead of it: otherwise every plain click would wait out the
+        // double-click interval before selecting anything.
+        .onTapGesture(count: 2) { onOpen(page.id) }
+        .simultaneousGesture(TapGesture().onEnded { click(page: page, at: index) })
         .contextMenu {
             Button(selectionApplies(to: page) ? "Crop First Selected…" : "Crop…") {
                 onOpen(page.id)
@@ -176,7 +180,9 @@ struct PagesGridView: View {
             }
             .disabled(!canApply(Set(targets(for: page))))
             Divider()
-            Button("Duplicate Page") { store.duplicatePage(id: page.id) }
+            Button(selectionApplies(to: page) ? "Duplicate \(selection.count) Pages" : "Duplicate Page") {
+                store.duplicatePages(ids: targets(for: page))
+            }
             Divider()
             Button("Move to Front") { store.movePage(id: page.id, toIndex: 0) }
             Button("Move to Back") {
@@ -223,9 +229,9 @@ struct PagesGridView: View {
         return files.count > 1 ? "Move \(files.count) Files to Trash" : "Move File to Trash"
     }
 
-    /// A plain click opens the page — that is what the grid is for. Holding
-    /// Command or Shift builds a selection for the batch actions instead, and
-    /// deliberately does not open anything.
+    /// A click selects, the way it does in Finder; a double click opens the
+    /// page for framing. Command and Shift build a selection for the batch
+    /// actions.
     private func click(page: Page, at index: Int) {
         let modifiers = NSEvent.modifierFlags
         if modifiers.contains(.command) {
@@ -238,7 +244,6 @@ struct PagesGridView: View {
         } else {
             selection = [page.id]
             selectionAnchor = page.id
-            onOpen(page.id)
         }
     }
 

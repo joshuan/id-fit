@@ -38,13 +38,29 @@ import UniformTypeIdentifiers
         store.setAspectRatio(AspectRatio(width: 88, height: 125))
         let original = store.state.pages[0]
 
-        store.duplicatePage(id: original.id)
+        store.duplicatePages(ids: [original.id])
 
         #expect(store.state.pages.count == 3)
         #expect(store.state.pages.map(\.source.file) == ["cover.png", "cover.png", "zz-other.png"])
         // Same scan, but a page in its own right.
         #expect(store.state.pages[1].id != original.id)
         #expect(store.state.pages[1].crop == original.crop)
+    }
+
+    @Test func severalPagesAreEachCopiedRightAfterThemselves() async throws {
+        let folder = try makeFolder(files: ["a.png", "b.png", "c.png"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let store = DocumentStore()
+        await store.openFolder(folder)
+        let ids = store.state.pages.map(\.id)
+
+        let copies = store.duplicatePages(ids: [ids[2], ids[0]])
+
+        #expect(store.state.pages.map(\.source.file) == ["a.png", "a.png", "b.png", "c.png", "c.png"])
+        // Answered in document order, whatever order they were asked in.
+        #expect(copies == [store.state.pages[1].id, store.state.pages[4].id])
+        #expect(Set(copies).isDisjoint(with: ids))
     }
 
     @Test func theCopyCanBeFramedAndMovedOnItsOwn() async throws {
@@ -55,7 +71,7 @@ import UniformTypeIdentifiers
         await store.openFolder(folder)
         store.setAspectRatio(AspectRatio(width: 88, height: 125))
         let original = store.state.pages[0]
-        store.duplicatePage(id: original.id)
+        store.duplicatePages(ids: [original.id])
         let copy = store.state.pages[1]
 
         // Frame the copy on the other half of the scan.
@@ -77,7 +93,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let cover = store.state.pages[0]
-        store.duplicatePage(id: cover.id)
+        store.duplicatePages(ids: [cover.id])
         let copy = store.state.pages[1]
         store.movePage(id: copy.id, toIndex: 3)
 
@@ -96,7 +112,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.duplicatePage(id: store.state.pages[0].id)
+        store.duplicatePages(ids: [store.state.pages[0].id])
         store.removePage(id: store.state.pages[1].id)
 
         #expect(store.state.pages.count == 1)
@@ -110,7 +126,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         store.setAspectRatio(AspectRatio(width: 88, height: 125))
-        store.duplicatePage(id: store.state.pages[0].id)
+        store.duplicatePages(ids: [store.state.pages[0].id])
 
         let result = try OriginalsWriter.apply(
             pages: store.state.pages, folder: folder, makeBackup: false
