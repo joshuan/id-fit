@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// Framing one page, in the main window and in place of the grid: a bar of
 /// controls on top, the page itself on a dark canvas, and the rest of the
@@ -16,6 +17,13 @@ struct PageEditorView: View {
     /// How far the page is blown up past fitting the canvas — ⌘+ and ⌘−,
     /// the mouse wheel, a pinch. Past 1 it scrolls.
     @Binding var zoom: CGFloat
+    /// The window's selection, shared with the grid: Shift with the arrows or
+    /// a click in the filmstrip stretches it from the anchor, as in the grid.
+    @Binding var selection: Set<UUID>
+    @Binding var selectionAnchor: UUID?
+    /// What the rotate and level buttons act on — the selection when the page
+    /// shown is part of it, otherwise that page.
+    let targets: [UUID]
 
     static let zoomRange: ClosedRange<CGFloat> = 1...4
 
@@ -65,7 +73,7 @@ struct PageEditorView: View {
                 tiltBar
                 Divider()
             }
-            PageFilmstrip(store: store, currentID: $pageID)
+            PageFilmstrip(store: store, currentID: $pageID, onSelect: { go(to: $0, extending: $1) }, selection: selection)
         }
         .task(id: page.map { PagePreviewKey($0, sourceRevision: store.sourceRevision) }) { await loadPreview() }
         .background {
@@ -101,20 +109,20 @@ struct PageEditorView: View {
             Spacer(minLength: 12)
 
             Button {
-                if let page { store.rotatePage(id: page.id, by: -90) }
+                store.rotatePages(ids: targets, by: -90)
             } label: {
                 Label("Rotate Left", systemImage: "rotate.left").labelStyle(.iconOnly)
             }
             .keyboardShortcut("[", modifiers: .command)
-            .help("Rotate left (⌘L or ⌘[)")
+            .help(targets.count > 1 ? "Rotate the \(targets.count) selected pages left (⌘L or ⌘[)" : "Rotate left (⌘L or ⌘[)")
 
             Button {
-                if let page { store.rotatePage(id: page.id, by: 90) }
+                store.rotatePages(ids: targets, by: 90)
             } label: {
                 Label("Rotate Right", systemImage: "rotate.right").labelStyle(.iconOnly)
             }
             .keyboardShortcut("]", modifiers: .command)
-            .help("Rotate right (⌘R or ⌘])")
+            .help(targets.count > 1 ? "Rotate the \(targets.count) selected pages right (⌘R or ⌘])" : "Rotate right (⌘R or ⌘])")
 
             Divider().frame(height: 20)
 
@@ -270,7 +278,7 @@ struct PageEditorView: View {
             }
             .disabled((index ?? 0) <= 0)
             .keyboardShortcut(.leftArrow, modifiers: [])
-            .help("Previous page (←)")
+            .help("Previous page (←, ⇧← to select it too)")
 
             VStack(spacing: 1) {
                 Text("Page \((index ?? 0) + 1) of \(store.state.pages.count)")
@@ -294,7 +302,7 @@ struct PageEditorView: View {
             }
             .disabled((index ?? 0) >= store.state.pages.count - 1)
             .keyboardShortcut(.rightArrow, modifiers: [])
-            .help("Next page (→)")
+            .help("Next page (→, ⇧→ to select it too)")
         }
     }
 
@@ -326,13 +334,16 @@ struct PageEditorView: View {
                 .foregroundStyle(.secondary)
 
             Button {
-                if let page { Task { await store.levelByText(forPageIDs: [page.id]) } }
+                let ids = targets
+                Task { await store.levelByText(forPageIDs: ids) }
             } label: {
                 Label("Level by Text", systemImage: "text.alignleft").labelStyle(.iconOnly)
             }
             .buttonStyle(.borderless)
             .disabled(store.isLevelling)
-            .help("Turn the page so its lines of text run level (⌘T)")
+            .help(targets.count > 1
+                ? "Turn the \(targets.count) selected pages so their lines of text run level (⌘T)"
+                : "Turn the page so its lines of text run level (⌘T)")
 
             Button {
                 if let page { store.setTilt(0, forPageID: page.id) }
@@ -381,11 +392,29 @@ struct PageEditorView: View {
         return ratio >= 1 ? "Make Crop Upright" : "Lay Crop Sideways"
     }
 
+    /// The arrow buttons answer Shift-arrow as well — a menu key equivalent
+    /// for an arrow does not tell them apart — so Shift is read off the event.
     private func step(by offset: Int) {
+        let extending = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
         guard let index else { return }
         let target = index + offset
         guard store.state.pages.indices.contains(target) else { return }
-        pageID = store.state.pages[target].id
+        go(to: store.state.pages[target].id, extending: extending)
+    }
+
+    /// Shows a page. Without Shift it becomes the selection, as moving does
+    /// in the grid; with Shift the selection runs from the anchor to it.
+    private func go(to id: UUID, extending: Bool) {
+        let ids = store.state.pages.map(\.id)
+        if extending, let anchor = selectionAnchor ?? pageID,
+           let from = ids.firstIndex(of: anchor), let to = ids.firstIndex(of: id) {
+            selectionAnchor = anchor
+            selection = Set(ids[min(from, to)...max(from, to)])
+        } else {
+            selection = [id]
+            selectionAnchor = id
+        }
+        pageID = id
     }
 
     // MARK: - Canvas
@@ -447,6 +476,44 @@ struct PageEditorView: View {
             }
         }
         .overlay(alignment: .top) {
+            VStack(spacing: 8) {
+                if targets.count > 1 {
+                    selectionCapsule
+                }
+                pageStatus
+            }
+            .padding(.top, 12)
+            .allowsHitTesting(false)
+        }
+        .clipped()
+        // The canvas is a dark surface whatever the system appearance, so
+        // anything standing on it — the hint, a spinner, a missing-file
+        // notice — has to be drawn for a dark background.
+        .environment(\.colorScheme, .dark)
+    }
+
+    /// Several pages picked: the one shown is the one being framed, and this
+    /// says which of it is everyone's — and how to get back to one page.
+    private var selectionCapsule: some View {
+        let position = targets.firstIndex(of: pageID ?? UUID()).map { $0 + 1 }
+        return VStack(spacing: 2) {
+            Label(
+                position.map { "Page \($0) of \(targets.count) selected" } ?? "\(targets.count) pages selected",
+                systemImage: "square.stack"
+            )
+            .font(.callout.weight(.medium))
+            Text("⌘L ⌘R ⌘T ⌘D ⌘P ⌘⌫ act on all of them · framing is this page only · ← or → selects one")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1))
+    }
+
+    private var pageStatus: some View {
+        Group {
             if page?.isDeleted == true {
                 Label("Deleted when changes are applied — ⌘⌫ restores it", systemImage: "trash")
                     .font(.callout)
@@ -454,8 +521,6 @@ struct PageEditorView: View {
                     .padding(.vertical, 8)
                     .background(.red.opacity(0.85), in: Capsule())
                     .foregroundStyle(.white)
-                    .padding(.top, 12)
-                    .allowsHitTesting(false)
             } else if let group = page?.mergeGroup, let number = store.mergeNumbers[group] {
                 Label("Combined into PDF \(number) when changes are applied — ⌘P takes it out", systemImage: "doc.on.doc")
                     .font(.callout)
@@ -463,15 +528,8 @@ struct PageEditorView: View {
                     .padding(.vertical, 8)
                     .background(PageCell.mergeColor(number).opacity(0.9), in: Capsule())
                     .foregroundStyle(.white)
-                    .padding(.top, 12)
-                    .allowsHitTesting(false)
             }
         }
-        .clipped()
-        // The canvas is a dark surface whatever the system appearance, so
-        // anything standing on it — the hint, a spinner, a missing-file
-        // notice — has to be drawn for a dark background.
-        .environment(\.colorScheme, .dark)
     }
 
     /// Scrolls so the spot under the pointer — or the middle — is where it

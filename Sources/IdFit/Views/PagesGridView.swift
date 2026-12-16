@@ -12,6 +12,8 @@ struct PagesGridView: View {
     /// Sends these pages' files to the Trash.
     let onToggleDeletion: ([UUID]) -> Void
     let onApply: (Set<UUID>) -> Void
+    /// The page the editor last showed, where the keyboard cursor resumes.
+    var returningFrom: UUID? = nil
     /// How large the pages are drawn, one of `zoomScales`.
     var zoom: CGFloat = 1
 
@@ -60,7 +62,7 @@ struct PagesGridView: View {
             return .handled
         }
         .onAppear {
-            cursor = selectionAnchor
+            cursor = returningFrom ?? selectionAnchor
             isFocused = true
         }
         // A folder that has just been read starts with its first page under
@@ -175,8 +177,8 @@ struct PagesGridView: View {
             .onAppear {
                 // Coming back from the editor, land on the page that was being
                 // framed rather than at the top of a long folder.
-                guard let anchor = selectionAnchor else { return }
-                proxy.scrollTo(anchor, anchor: .center)
+                guard let page = returningFrom ?? selectionAnchor else { return }
+                proxy.scrollTo(page, anchor: .center)
             }
             // A new size moves every page; the one under the cursor stays in
             // view.

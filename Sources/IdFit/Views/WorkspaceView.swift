@@ -20,6 +20,9 @@ struct WorkspaceView: View {
     @AppStorage("gridZoomStep") private var gridZoomStep = 2
     /// Every page opens fitted.
     @State private var editorZoom: CGFloat = 1
+    /// The page the editor was showing when it closed, where the grid's
+    /// keyboard cursor picks up.
+    @State private var lastEditedPage: UUID?
 
     private struct ApplyRequest: Identifiable {
         let id = UUID()
@@ -47,7 +50,10 @@ struct WorkspaceView: View {
                 // the arrows back to whichever page the editor opened on.
                 PageEditorView(
                     store: store, pageID: $editingPageID, onClose: { close() },
-                    zoom: $editorZoom
+                    zoom: $editorZoom,
+                    selection: $selection,
+                    selectionAnchor: $selectionAnchor,
+                    targets: actionTargets
                 )
                     .transition(.opacity)
             } else {
@@ -58,12 +64,20 @@ struct WorkspaceView: View {
                     onOpen: { open($0) },
                     onToggleDeletion: { toggleDeletion($0) },
                     onApply: { confirmApply(pageIDs: $0) },
+                    returningFrom: lastEditedPage,
                     zoom: PagesGridView.zoomScales[min(max(gridZoomStep, 0), PagesGridView.zoomScales.count - 1)]
                 )
                 .transition(.opacity)
             }
         }
         .disabled(store.isExporting || store.isLoading)
+        // However the editor got to a page, a page outside the selection
+        // becomes it: shortcuts must never act on pages nobody can see picked.
+        .onChange(of: editingPageID) { _, id in
+            guard let id, !selection.contains(id) else { return }
+            selection = [id]
+            selectionAnchor = id
+        }
         .navigationTitle(store.folderName)
         .toolbar { toolbarContent }
         // What the Page menu acts on while this window is in front. Scene-
@@ -143,14 +157,23 @@ struct WorkspaceView: View {
         let copies = store.duplicatePages(ids: ids)
         if editingPageID != nil {
             editingPageID = copies.first
+            selection = Set(copies)
+            selectionAnchor = copies.first
         } else if !copies.isEmpty {
             selection = Set(copies)
             selectionAnchor = copies.last
         }
     }
 
+    /// A page opened from inside a selection keeps the selection, so what
+    /// was picked in the grid can be gone through and acted on in the
+    /// editor; any other page becomes the selection.
     private func open(_ id: UUID) {
         editorZoom = 1
+        if !(selection.count > 1 && selection.contains(id)) {
+            selection = [id]
+            selectionAnchor = id
+        }
         withAnimation(.snappy(duration: 0.18)) { editingPageID = id }
     }
 
@@ -175,8 +198,11 @@ struct WorkspaceView: View {
 
     private func close() {
         if let editingPageID {
-            selection = [editingPageID]
-            selectionAnchor = editingPageID
+            lastEditedPage = editingPageID
+            if !(selection.count > 1 && selection.contains(editingPageID)) {
+                selection = [editingPageID]
+                selectionAnchor = editingPageID
+            }
         }
         withAnimation(.snappy(duration: 0.18)) { editingPageID = nil }
     }
@@ -187,11 +213,13 @@ struct WorkspaceView: View {
 
     // MARK: - Acting on pages
 
-    /// What a keyboard shortcut means by "this page": the one being framed, or
-    /// the ones picked out in the grid.
+    /// What a keyboard shortcut means by "this page": the ones picked out —
+    /// in the grid, or with Shift in the editor — or, in the editor, the page
+    /// being framed when it is not among them.
     private var actionTargets: [UUID] {
-        if let editedPage { return [editedPage] }
-        return store.state.pages.map(\.id).filter(selection.contains)
+        let selected = store.state.pages.map(\.id).filter(selection.contains)
+        if let editedPage, !(selected.count > 1 && selected.contains(editedPage)) { return [editedPage] }
+        return selected
     }
 
     /// Marking the page being framed moves the editor on to the next page,
@@ -199,11 +227,17 @@ struct WorkspaceView: View {
     /// with ⌘⌫ alone. Taking a mark back stays where it is.
     private func toggleDeletion(_ ids: [UUID]) {
         let marked = store.toggleDeletion(pageIDs: ids)
-        guard marked, let editedPage,
-              let index = store.state.pages.firstIndex(where: { $0.id == editedPage }),
-              store.state.pages.count > 1 else { return }
-        let next = index + 1 < store.state.pages.count ? index + 1 : index - 1
-        editingPageID = store.state.pages[next].id
+        guard marked, editedPage != nil else { return }
+        // On past the last of the pages just marked, or back before the first
+        // when they ran to the end.
+        let pages = store.state.pages.map(\.id)
+        let indices = pages.indices.filter { ids.contains(pages[$0]) }
+        guard let first = indices.first, let last = indices.last else { return }
+        let next = last + 1 < pages.count ? last + 1 : first - 1
+        guard pages.indices.contains(next) else { return }
+        editingPageID = pages[next]
+        selection = [pages[next]]
+        selectionAnchor = pages[next]
     }
 
     @ToolbarContentBuilder

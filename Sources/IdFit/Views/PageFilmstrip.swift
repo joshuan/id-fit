@@ -5,6 +5,9 @@ import SwiftUI
 struct PageFilmstrip: View {
     let store: DocumentStore
     @Binding var currentID: UUID?
+    /// Showing a page: Shift-click stretches the selection to it.
+    let onSelect: (UUID, _ extending: Bool) -> Void
+    var selection: Set<UUID> = []
 
     private let cellWidth: CGFloat = 108
 
@@ -37,8 +40,9 @@ struct PageFilmstrip: View {
 
     private func cell(page: Page, index: Int) -> some View {
         let isCurrent = page.id == currentID
+        let isSelected = selection.count > 1 && selection.contains(page.id)
         return Button {
-            currentID = page.id
+            onSelect(page.id, NSEvent.modifierFlags.contains(.shift))
         } label: {
             PageCell(
                 page: page,
@@ -54,13 +58,13 @@ struct PageFilmstrip: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 6)
                     .strokeBorder(
-                        isCurrent ? Color.accentColor : .clear,
-                        lineWidth: 2.5
+                        isCurrent ? Color.accentColor : isSelected ? Color.accentColor.opacity(0.55) : .clear,
+                        style: StrokeStyle(lineWidth: isCurrent ? 2.5 : 2, dash: isCurrent ? [] : [5, 3])
                     )
             }
         }
         .buttonStyle(.plain)
-        .help(page.source.displayName)
+        .help("\(page.source.displayName) (Shift-click selects up to it)")
         .contextMenu {
             Button("Duplicate Page") { store.duplicatePages(ids: [page.id]) }
             Button("Rotate Left") { store.rotatePage(id: page.id, by: -90) }
