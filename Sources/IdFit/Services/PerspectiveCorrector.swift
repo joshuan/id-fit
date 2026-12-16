@@ -64,7 +64,7 @@ enum PerspectiveCorrector {
             height: outputHeight,
             bitsPerComponent: 8,
             bytesPerRow: 0,
-            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+            space: PageRenderer.workingSpace(for: image),
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
         ) else { return image }
 

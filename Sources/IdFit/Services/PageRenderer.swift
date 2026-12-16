@@ -199,7 +199,7 @@ enum PageRenderer {
             height: Int(size.height),
             bitsPerComponent: 8,
             bytesPerRow: 0,
-            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+            space: workingSpace(for: image),
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
         ) else { return image }
 
@@ -207,5 +207,14 @@ enum PageRenderer {
         context.rotate(by: -CGFloat(normalized) * .pi / 180)
         context.draw(image, in: CGRect(x: -width / 2, y: -height / 2, width: width, height: height))
         return context.makeImage() ?? image
+    }
+
+    /// The colour space to redraw `image` in. A context with alpha can only
+    /// be made in RGB: one asked for in a grayscale scan's own space is never
+    /// created, and the scan came back unturned — drawn stretched into the
+    /// frame of the turned page.
+    static func workingSpace(for image: CGImage) -> CGColorSpace {
+        if let space = image.colorSpace, space.model == .rgb { return space }
+        return CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     }
 }
