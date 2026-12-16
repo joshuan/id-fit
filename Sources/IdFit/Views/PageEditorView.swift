@@ -187,6 +187,12 @@ struct PageEditorView: View {
                 .disabled(page?.crop == nil || isStraightened)
                 .help("Give the selected pages a format of the shape this page is framed with")
 
+                Button(targets.count > 1 ? "Fit Whole Scans with White Margins" : "Fit Whole Scan with White Margins") {
+                    store.fitWholeScanWithMargins(forPageIDs: targets)
+                }
+                .disabled(!hasRatio || isStraightened || isComposed || page?.tilt != 0)
+                .help("Frame the whole scan in its format, adding white where the scan falls short. Drag the frame with ⌥ to move the margin to one side, or drag a corner or edge with ⌥ to reach past the scan.")
+
                 Button(orientationButtonTitle) {
                     if let page { store.toggleCropOrientation(forPageID: page.id) }
                 }
@@ -664,14 +670,15 @@ struct PageEditorView: View {
 
     private var advice: EditorHint? {
         guard let page, preview != nil, !isComposed else { return nil }
-        let hint: EditorHint = if isStraightened {
-            .straighten
-        } else if page.crop == nil {
-            .drawCrop
-        } else {
-            .perspective
-        }
-        return EditorHint.read(from: readHints).contains(hint) ? nil : hint
+        let read = EditorHint.read(from: readHints)
+        if isStraightened { return read.contains(.straighten) ? nil : .straighten }
+        if page.crop == nil { return read.contains(.drawCrop) ? nil : .drawCrop }
+        // A framed page has two things to learn, one at a time; margins only
+        // where there is a format for them to make up.
+        let candidates: [EditorHint] = page.outputRatio != nil && page.tilt == 0
+            ? [.perspective, .margins]
+            : [.perspective]
+        return candidates.first { !read.contains($0) }
     }
 
     private func markRead(_ hint: EditorHint) {

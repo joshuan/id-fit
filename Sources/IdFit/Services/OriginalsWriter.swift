@@ -458,7 +458,7 @@ enum OriginalsWriter {
         // so it has to outlive the write.
         var sources: [PDFDocument] = []
 
-        if page.composition != nil || page.quad != nil || page.tilt != 0 {
+        if Self.needsPixels(page) {
             guard let rasterized = rasterizedPage(
                 for: page, in: folder, replacing: original
             ), let replacement = rasterized.page(at: 0) else {
@@ -530,7 +530,7 @@ enum OriginalsWriter {
             let index = page.source.pdfPage ?? 0
             guard let pdfPage = document.page(at: index) else { continue }
 
-            if page.composition != nil || page.quad != nil || page.tilt != 0 {
+            if Self.needsPixels(page) {
                 guard let source = rasterizedPage(
                     for: page, in: folder, replacing: pdfPage
                 ), let replacement = source.page(at: 0) else {
@@ -554,6 +554,14 @@ enum OriginalsWriter {
                 }
             }
         }
+    }
+
+    /// A page a crop box cannot say: a warp, a fine turn, parts, or white
+    /// margin past the edge of the page — a crop box can only narrow a page,
+    /// never add paper to it. Such a page is replaced by its pixels.
+    private static func needsPixels(_ page: Page) -> Bool {
+        page.composition != nil || page.quad != nil || page.tilt != 0
+            || page.crop?.extendsBeyondScan == true
     }
 
     /// Narrows a PDF page's crop box to what the page is framed on and turns
@@ -663,11 +671,10 @@ enum OriginalsWriter {
         } else {
             // The same fit the export makes: a turned rectangle needs more room
             // than the crop itself, and the crop gives up what it cannot have.
-            region = TiltGeometry.fitted(
-                page.crop ?? CropRect(x: 0, y: 0, width: 1, height: 1),
-                tilt: page.tilt,
-                sourceSize: displayed
-            )
+            let crop = page.crop ?? CropRect(x: 0, y: 0, width: 1, height: 1)
+            // Untilted, the crop is the region as it stands — margins past the
+            // page included, which is the paper the page is being given.
+            region = page.tilt == 0 ? crop : TiltGeometry.fitted(crop, tilt: page.tilt, sourceSize: displayed)
             aspect = CropGeometry.exportedRatio(region, sourceSize: displayed)
         }
         guard aspect > 0 else { return nil }

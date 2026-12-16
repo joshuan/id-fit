@@ -14,15 +14,19 @@ enum EditorHint: String, CaseIterable, Sendable {
     case drawCrop
     /// There is a crop, and a corner can be pulled out of square with ⌘.
     case perspective
+    /// A page with a format can be given white margin past its scan with ⌥.
+    case margins
 
     var text: String {
         switch self {
         case .straighten:
             "Drag each corner onto the document's own corners"
         case .drawCrop:
-            "Drag on the page to crop this page — one format for all of them is in the toolbar"
+            "Drag on the page to crop this page — a format for the selected pages is in the toolbar"
         case .perspective:
             "Hold ⌘ while dragging a corner to correct perspective"
+        case .margins:
+            "Hold ⌥ while dragging to reach past the scan — the rest is filled with white"
         }
     }
 
@@ -31,6 +35,7 @@ enum EditorHint: String, CaseIterable, Sendable {
         case .straighten: "skew"
         case .drawCrop: "hand.draw"
         case .perspective: "command"
+        case .margins: "option"
         }
     }
 

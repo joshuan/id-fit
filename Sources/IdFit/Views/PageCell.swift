@@ -222,6 +222,8 @@ private struct CroppedImage: View {
                     .frame(width: fullWidth, height: fullHeight)
                     .offset(x: -crop.x * fullWidth, y: -crop.y * fullHeight)
             }
+            // White paper where the crop reaches past the scan.
+            .background(crop.extendsBeyondScan ? Color.white : Color.clear)
             // Without a format the crop's own proportions are the
             // page's, measured on the picture the crop was drawn over.
             .aspectRatio(outputRatio ?? shownRatio(crop), contentMode: .fit)

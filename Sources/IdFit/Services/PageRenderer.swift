@@ -155,10 +155,32 @@ enum PageRenderer {
         guard let crop else { return image }
         let size = CGSize(width: image.width, height: image.height)
         let rect = CropGeometry.pixelRect(crop, sourceSize: size).integral
+        if crop.extendsBeyondScan { return padded(image, to: rect) ?? image }
         let clamped = rect.intersection(CGRect(origin: .zero, size: size))
         guard clamped.width >= 1, clamped.height >= 1,
               let cropped = image.cropping(to: clamped) else { return image }
         return cropped
+    }
+
+    /// The scan laid on white paper the size of `rect`, which reaches past
+    /// it: the margin a trimmed scan needs to make up its format.
+    private static func padded(_ image: CGImage, to rect: CGRect) -> CGImage? {
+        let width = Int(rect.width), height = Int(rect.height)
+        guard width >= 1, height >= 1, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        // CoreGraphics measures y from the bottom; the crop from the top.
+        context.draw(image, in: CGRect(
+            x: -rect.minX,
+            y: rect.maxY - CGFloat(image.height),
+            width: CGFloat(image.width),
+            height: CGFloat(image.height)
+        ))
+        return context.makeImage()
     }
 
     static func rotate(_ image: CGImage, by degrees: Int) -> CGImage {

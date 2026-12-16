@@ -851,6 +851,26 @@ final class DocumentStore {
         scheduleSave()
     }
 
+    /// Frames the whole of each page's scan in its format, making up the
+    /// difference with white margin — for a scan trimmed narrower (or
+    /// shorter) than the sheet it was printed on. The margin is split evenly;
+    /// dragging the frame with Option held moves it to one side. Pages with
+    /// no format have no shape to make up, and a turned, straightened or
+    /// composed page keeps its own framing.
+    func fitWholeScanWithMargins(forPageIDs ids: some Collection<UUID>) {
+        for index in state.pages.indices where ids.contains(state.pages[index].id) {
+            let page = state.pages[index]
+            guard page.quad == nil, page.composition == nil, page.tilt == 0,
+                  let ratio = page.outputRatio,
+                  let size = sourceSizes[page.source] else { continue }
+            state.pages[index].crop = CropGeometry.wholeScanWithMargins(
+                outputRatio: ratio, sourceSize: size, rotation: page.rotation
+            )
+            state.pages[index].isReset = false
+        }
+        scheduleSave()
+    }
+
     /// Takes the shape one page is framed with and makes it the format of
     /// these pages — the way pages that match no preset get one. The page
     /// itself is among them, holding the shape the right way up and keeping

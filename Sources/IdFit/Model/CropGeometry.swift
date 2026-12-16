@@ -80,12 +80,53 @@ enum CropGeometry {
     }
 
     static func cropRect(_ pixels: CGRect, sourceSize: CGSize) -> CropRect {
+        unclampedCropRect(pixels, sourceSize: sourceSize).clampedToUnitSquare()
+    }
+
+    private static func unclampedCropRect(_ pixels: CGRect, sourceSize: CGSize) -> CropRect {
         CropRect(
             x: pixels.origin.x / sourceSize.width,
             y: pixels.origin.y / sourceSize.height,
             width: pixels.width / sourceSize.width,
             height: pixels.height / sourceSize.height
-        ).clampedToUnitSquare()
+        )
+    }
+
+    /// Where a crop may go when it is allowed past the scan (⌥ in the
+    /// editor): the scan with its own size again on every side, which is more
+    /// white than any page needs to make up its format.
+    static func marginArea(sourceSize: CGSize) -> CGRect {
+        CGRect(
+            x: -sourceSize.width, y: -sourceSize.height,
+            width: sourceSize.width * 3, height: sourceSize.height * 3
+        )
+    }
+
+    /// A rect in pixels as a crop, kept within `area` — the scan itself, or
+    /// the margin area around it when white margins are allowed.
+    private static func cropRect(_ pixels: CGRect, sourceSize: CGSize, within area: CGRect) -> CropRect {
+        let scan = CGRect(origin: .zero, size: sourceSize)
+        guard area != scan else { return cropRect(pixels, sourceSize: sourceSize) }
+        return unclampedCropRect(pixels.intersection(area), sourceSize: sourceSize)
+    }
+
+    /// The smallest crop of the required ratio that holds the whole scan:
+    /// what the scan falls short of comes out as white margin, split evenly.
+    /// For a scan trimmed narrower than the format it was printed on.
+    static func wholeScanWithMargins(outputRatio: Double, sourceSize: CGSize, rotation: Int = 0) -> CropRect {
+        let aspect = sourceAspect(outputRatio: outputRatio, rotation: rotation)
+        var width = sourceSize.width
+        var height = width / aspect
+        if height < sourceSize.height {
+            height = sourceSize.height
+            width = height * aspect
+        }
+        return unclampedCropRect(CGRect(
+            x: (sourceSize.width - width) / 2,
+            y: (sourceSize.height - height) / 2,
+            width: width,
+            height: height
+        ), sourceSize: sourceSize)
     }
 
     /// The largest crop of the required ratio, centered on the source.
@@ -140,12 +181,13 @@ enum CropGeometry {
     }
 
     /// Moves the crop by a delta given in source pixels, keeping it inside
-    /// the source.
-    static func moved(_ crop: CropRect, byPixels delta: CGSize, sourceSize: CGSize) -> CropRect {
+    /// the source — or inside `area`, when it may reach past the scan.
+    static func moved(_ crop: CropRect, byPixels delta: CGSize, sourceSize: CGSize, within area: CGRect? = nil) -> CropRect {
+        let area = area ?? CGRect(origin: .zero, size: sourceSize)
         var rect = pixelRect(crop, sourceSize: sourceSize)
-        rect.origin.x = min(max(rect.origin.x + delta.width, 0), sourceSize.width - rect.width)
-        rect.origin.y = min(max(rect.origin.y + delta.height, 0), sourceSize.height - rect.height)
-        return cropRect(rect, sourceSize: sourceSize)
+        rect.origin.x = min(max(rect.origin.x + delta.width, area.minX), area.maxX - rect.width)
+        rect.origin.y = min(max(rect.origin.y + delta.height, area.minY), area.maxY - rect.height)
+        return cropRect(rect, sourceSize: sourceSize, within: area)
     }
 
     /// Resizes the crop by dragging one corner; the opposite corner stays put
@@ -157,8 +199,10 @@ enum CropGeometry {
         toPixelPoint point: CGPoint,
         outputRatio: Double?,
         sourceSize: CGSize,
-        rotation: Int = 0
+        rotation: Int = 0,
+        within area: CGRect? = nil
     ) -> CropRect {
+        let area = area ?? CGRect(origin: .zero, size: sourceSize)
         let rect = pixelRect(crop, sourceSize: sourceSize)
 
         let anchor: CGPoint
@@ -171,8 +215,8 @@ enum CropGeometry {
 
         let goingLeft = point.x < anchor.x
         let goingUp = point.y < anchor.y
-        let maxWidth = goingLeft ? anchor.x : sourceSize.width - anchor.x
-        let maxHeight = goingUp ? anchor.y : sourceSize.height - anchor.y
+        let maxWidth = goingLeft ? anchor.x - area.minX : area.maxX - anchor.x
+        let maxHeight = goingUp ? anchor.y - area.minY : area.maxY - anchor.y
         let minWidth = min(max(minimumFraction * sourceSize.width, 1), maxWidth)
 
         var width = min(abs(point.x - anchor.x), maxWidth)
@@ -206,7 +250,7 @@ enum CropGeometry {
             width: width,
             height: height
         )
-        return cropRect(result, sourceSize: sourceSize)
+        return cropRect(result, sourceSize: sourceSize, within: area)
     }
 
     /// Resizes the crop by dragging one edge, along that edge's axis only —
@@ -221,8 +265,10 @@ enum CropGeometry {
         toPixelPoint point: CGPoint,
         outputRatio: Double?,
         sourceSize: CGSize,
-        rotation: Int = 0
+        rotation: Int = 0,
+        within area: CGRect? = nil
     ) -> CropRect {
+        let area = area ?? CGRect(origin: .zero, size: sourceSize)
         let rect = pixelRect(crop, sourceSize: sourceSize)
         let aspect = outputRatio.map { sourceAspect(outputRatio: $0, rotation: rotation) }
 
@@ -231,8 +277,8 @@ enum CropGeometry {
             let anchor = edge == .left ? rect.maxX : rect.minX
             let (width, height) = edgeLengths(
                 dragged: edge == .left ? anchor - point.x : point.x - anchor,
-                anchorRoom: edge == .left ? anchor : sourceSize.width - anchor,
-                centeredRoom: 2 * min(rect.midY, sourceSize.height - rect.midY),
+                anchorRoom: edge == .left ? anchor - area.minX : area.maxX - anchor,
+                centeredRoom: 2 * min(rect.midY - area.minY, area.maxY - rect.midY),
                 acrossPerAlong: aspect.map { 1 / $0 },
                 across: rect.height,
                 minimumAlong: max(minimumFraction * sourceSize.width, 1)
@@ -242,13 +288,13 @@ enum CropGeometry {
                 y: aspect == nil ? rect.minY : rect.midY - height / 2,
                 width: width,
                 height: height
-            ), sourceSize: sourceSize)
+            ), sourceSize: sourceSize, within: area)
         case .top, .bottom:
             let anchor = edge == .top ? rect.maxY : rect.minY
             let (height, width) = edgeLengths(
                 dragged: edge == .top ? anchor - point.y : point.y - anchor,
-                anchorRoom: edge == .top ? anchor : sourceSize.height - anchor,
-                centeredRoom: 2 * min(rect.midX, sourceSize.width - rect.midX),
+                anchorRoom: edge == .top ? anchor - area.minY : area.maxY - anchor,
+                centeredRoom: 2 * min(rect.midX - area.minX, area.maxX - rect.midX),
                 acrossPerAlong: aspect,
                 across: rect.width,
                 minimumAlong: max(minimumFraction * sourceSize.height, 1)
@@ -258,7 +304,7 @@ enum CropGeometry {
                 y: edge == .top ? anchor - height : anchor,
                 width: width,
                 height: height
-            ), sourceSize: sourceSize)
+            ), sourceSize: sourceSize, within: area)
         }
     }
 

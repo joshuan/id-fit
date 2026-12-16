@@ -9,6 +9,7 @@ import Foundation
 enum AspectRatioPreset: String, CaseIterable, Identifiable {
     case free
     case a4
+    case a5
     case passport
     case idCard
 
@@ -18,6 +19,7 @@ enum AspectRatioPreset: String, CaseIterable, Identifiable {
         switch self {
         case .free: "Free (any shape)"
         case .a4: "A4 (210 × 297)"
+        case .a5: "A5 (148 × 210)"
         case .passport: "Passport Page (88 × 125)"
         case .idCard: "ID Card (85.6 × 54)"
         }
@@ -27,6 +29,7 @@ enum AspectRatioPreset: String, CaseIterable, Identifiable {
         switch self {
         case .free: nil
         case .a4: AspectRatio(width: 210, height: 297)
+        case .a5: AspectRatio(width: 148, height: 210)
         case .passport: AspectRatio(width: 88, height: 125)
         case .idCard: AspectRatio(width: 85.6, height: 54)
         }
@@ -51,6 +54,7 @@ extension AspectRatio {
     var badge: String {
         switch AspectRatioPreset.matching(self) {
         case .a4: "A4"
+        case .a5: "A5"
         case .passport: "Passport"
         case .idCard: "ID"
         case .free, nil: "\(Self.number(width))×\(Self.number(height))"

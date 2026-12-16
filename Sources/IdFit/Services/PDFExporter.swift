@@ -181,6 +181,11 @@ enum PDFExporter {
 
             context.saveGState()
             context.clip(to: rect)
+            // A crop reaching past the page is made up with white paper.
+            if crop.extendsBeyondScan {
+                context.setFillColor(CGColor(gray: 1, alpha: 1))
+                context.fill(rect)
+            }
             context.concatenate(
                 pdfPage.getDrawingTransform(.cropBox, rect: target, rotate: Int32(rotation), preserveAspectRatio: true)
             )

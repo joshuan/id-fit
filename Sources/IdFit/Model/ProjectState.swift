@@ -33,6 +33,12 @@ struct CropRect: Codable, Equatable, Hashable, Sendable {
             && abs(height - other.height) <= tolerance
     }
 
+    /// Whether the rect reaches past the scan — a page given white margins to
+    /// make up a format the scan falls short of.
+    var extendsBeyondScan: Bool {
+        x < -0.0005 || y < -0.0005 || x + width > 1.0005 || y + height > 1.0005
+    }
+
     /// Clamps the rect into the unit square, shrinking it only when it cannot
     /// fit by moving.
     func clampedToUnitSquare() -> CropRect {

@@ -36,6 +36,12 @@ struct CropCanvas: View {
     /// The corner the magnifier is following — dragged, or merely pointed at.
     @State private var draggedCorner: CropGeometry.Corner?
     @State private var hoveredCorner: CropGeometry.Corner?
+    /// Whether this drag may take the crop past the scan, decided at the
+    /// grab: Option held, or a crop that already reaches past it. What lies
+    /// beyond comes out as white paper — the margin a trimmed scan needs to
+    /// make up its format. Not on a turned page, whose turn keeps the frame
+    /// on the scan.
+    @State private var allowsMargins = false
 
     private let handleSize: CGFloat = 14
     private let hitSize: CGFloat = 32
@@ -46,13 +52,26 @@ struct CropCanvas: View {
             let frame = fittedImageFrame(in: geometry.size)
 
             ZStack(alignment: .topLeading) {
+                if let crop, crop.extendsBeyondScan {
+                    // The paper the page is being given, under the scan.
+                    let rect = viewRect(for: crop, in: frame)
+                    Rectangle()
+                        .fill(.white)
+                        .frame(width: rect.width, height: rect.height)
+                        .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .allowsHitTesting(false)
+                }
+
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .frame(width: frame.width, height: frame.height)
                     // About the crop's own centre, so the crop keeps covering
                     // the same corner of the document as the page turns.
                     .rotationEffect(.degrees(tilt), anchor: tiltAnchor)
-                    .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
+                    // The sheet casts the shadow when the scan lies on white
+                    // margin; cast by the scan, it would grey the margin.
+                    .shadow(color: .black.opacity(crop?.extendsBeyondScan == true ? 0 : 0.5), radius: 16, y: 6)
                     .offset(x: frame.minX, y: frame.minY)
 
                 if crop == nil {
@@ -83,8 +102,14 @@ struct CropCanvas: View {
                     // dimming and the hole are then stated in the same
                     // coordinates as every other layer here, and a turned
                     // picture is covered as exactly as an upright one.
+                    // A crop reaching past the scan (never on a turned page)
+                    // widens the area to hold it: a hole sticking out of the
+                    // area would be filled by the even-odd rule, greying the
+                    // white margin.
                     DimmedArea(
-                        area: pictureCorners(in: frame),
+                        area: crop.extendsBeyondScan && outline == nil
+                            ? DimmedArea.corners(of: frame.union(rect))
+                            : pictureCorners(in: frame),
                         hole: outline ?? DimmedArea.corners(of: rect)
                     )
                     .fill(.black.opacity(0.55), style: FillStyle(eoFill: true))
@@ -229,6 +254,7 @@ struct CropCanvas: View {
                 let start = gestureStart ?? crop
                 if gestureStart == nil {
                     gestureStart = crop
+                    allowsMargins = marginsAllowed(for: crop)
                     isMovingCrop = true
                     // The pointer is demonstrably not on a corner, so a
                     // magnifier left over from one has nothing to show.
@@ -238,9 +264,9 @@ struct CropCanvas: View {
                     width: value.translation.width * (displayedSize.width / frame.width),
                     height: value.translation.height * (displayedSize.height / frame.height)
                 )
-                onChange(TiltGeometry.moved(
-                    start, byPixels: delta, tilt: tilt, sourceSize: displayedSize
-                ))
+                onChange(allowsMargins
+                    ? CropGeometry.moved(start, byPixels: delta, sourceSize: displayedSize, within: marginArea)
+                    : TiltGeometry.moved(start, byPixels: delta, tilt: tilt, sourceSize: displayedSize))
             }
             .onEnded { _ in
                 gestureStart = nil
@@ -258,6 +284,7 @@ struct CropCanvas: View {
                 let start = gestureStart ?? crop
                 if gestureStart == nil {
                     gestureStart = crop
+                    allowsMargins = marginsAllowed(for: crop)
                     draggedCorner = corner
                     // Decided once, at the grab: the shape must not change
                     // its mind halfway through a drag.
@@ -283,14 +310,15 @@ struct CropCanvas: View {
                     x: origin.x + value.translation.width * (displayedSize.width / frame.width),
                     y: origin.y + value.translation.height * (displayedSize.height / frame.height)
                 )
-                onChange(TiltGeometry.resized(
-                    start,
-                    corner: corner,
-                    toPixelPoint: point,
-                    outputRatio: outputRatio,
-                    tilt: tilt,
-                    sourceSize: displayedSize
-                ))
+                onChange(allowsMargins
+                    ? CropGeometry.resized(
+                        start, corner: corner, toPixelPoint: point,
+                        outputRatio: outputRatio, sourceSize: displayedSize, within: marginArea
+                    )
+                    : TiltGeometry.resized(
+                        start, corner: corner, toPixelPoint: point,
+                        outputRatio: outputRatio, tilt: tilt, sourceSize: displayedSize
+                    ))
             }
             .onEnded { _ in
                 gestureStart = nil
@@ -312,6 +340,7 @@ struct CropCanvas: View {
                 let start = gestureStart ?? crop
                 if gestureStart == nil {
                     gestureStart = crop
+                    allowsMargins = marginsAllowed(for: crop)
                     hoveredCorner = nil
                 }
 
@@ -320,14 +349,15 @@ struct CropCanvas: View {
                     x: origin.x + value.translation.width * (displayedSize.width / frame.width),
                     y: origin.y + value.translation.height * (displayedSize.height / frame.height)
                 )
-                onChange(TiltGeometry.resized(
-                    start,
-                    edge: edge,
-                    toPixelPoint: point,
-                    outputRatio: outputRatio,
-                    tilt: tilt,
-                    sourceSize: displayedSize
-                ))
+                onChange(allowsMargins
+                    ? CropGeometry.resized(
+                        start, edge: edge, toPixelPoint: point,
+                        outputRatio: outputRatio, sourceSize: displayedSize, within: marginArea
+                    )
+                    : TiltGeometry.resized(
+                        start, edge: edge, toPixelPoint: point,
+                        outputRatio: outputRatio, tilt: tilt, sourceSize: displayedSize
+                    ))
             }
             .onEnded { _ in
                 gestureStart = nil
@@ -336,12 +366,34 @@ struct CropCanvas: View {
 
     // MARK: - Layout helpers
 
+    private func marginsAllowed(for crop: CropRect) -> Bool {
+        tilt == 0 && (NSEvent.modifierFlags.contains(.option) || crop.extendsBeyondScan)
+    }
+
+    private var marginArea: CGRect { CropGeometry.marginArea(sourceSize: displayedSize) }
+
+    /// The scan, and the crop as well where it reaches past it — so white
+    /// margins stay on the canvas. Measured on the crop a drag started from,
+    /// so the page does not rescale under the pointer mid-drag; it settles
+    /// when the drag ends.
+    private var visibleExtent: CGRect {
+        let scan = CGRect(x: 0, y: 0, width: 1, height: 1)
+        guard tilt == 0, let shown = gestureStart ?? crop, shown.extendsBeyondScan else { return scan }
+        return scan.union(CGRect(x: shown.x, y: shown.y, width: shown.width, height: shown.height))
+    }
+
     private func fittedImageFrame(in container: CGSize) -> CGRect {
-        let scale = min(container.width / displayedSize.width, container.height / displayedSize.height)
+        let extent = visibleExtent
+        let scale = min(
+            container.width / (displayedSize.width * extent.width),
+            container.height / (displayedSize.height * extent.height)
+        )
         let size = CGSize(width: displayedSize.width * scale, height: displayedSize.height * scale)
+        let left = (container.width - extent.width * size.width) / 2
+        let top = (container.height - extent.height * size.height) / 2
         return CGRect(
-            x: (container.width - size.width) / 2,
-            y: (container.height - size.height) / 2,
+            x: left - extent.minX * size.width,
+            y: top - extent.minY * size.height,
             width: size.width,
             height: size.height
         )
