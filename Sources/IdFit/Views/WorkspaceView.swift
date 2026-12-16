@@ -289,10 +289,12 @@ private struct AppliedBadge: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
             }
         }
         .padding(24)
-        .frame(minWidth: 140)
+        .frame(minWidth: 140, maxWidth: 360)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .allowsHitTesting(false)
         .task {
@@ -306,14 +308,14 @@ private struct AppliedBadge: View {
     /// two pages were framed on one scan, and where the untouched copies went.
     private var detail: String? {
         var lines: [String] = []
-        if !result.createdFiles.isEmpty {
-            lines.append("New files: " + result.createdFiles.joined(separator: ", "))
+        if let files = Self.files(result.createdFiles, named: "New files", counted: "new files") {
+            lines.append(files)
         }
-        if !result.merged.isEmpty {
-            lines.append("New PDF: " + result.merged.map(\.file).joined(separator: ", "))
+        if let files = Self.files(result.merged.map(\.file), named: "New PDF", counted: "new PDFs") {
+            lines.append(files)
         }
-        if !result.trashedFiles.isEmpty {
-            lines.append("Moved to Trash: " + result.trashedFiles.joined(separator: ", "))
+        if let files = Self.files(result.trashedFiles, named: "Moved to Trash", counted: "files moved to Trash") {
+            lines.append(files)
         }
         if result.cutPages > 0 {
             lines.append(result.cutPages == 1 ? "1 page cut from its PDF" : "\(result.cutPages) pages cut from PDFs")
@@ -322,5 +324,15 @@ private struct AppliedBadge: View {
             lines.append("Copies in \(OriginalsWriter.backupFolderName)")
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    /// A couple of files are named; more are counted — an apply over a whole
+    /// folder would otherwise list it, and run the badge off the screen.
+    private static func files(_ names: [String], named label: String, counted noun: String) -> String? {
+        switch names.count {
+        case 0: nil
+        case 1, 2: "\(label): \(names.joined(separator: ", "))"
+        default: "\(names.count) \(noun)"
+        }
     }
 }
