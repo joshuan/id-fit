@@ -13,6 +13,18 @@ struct PageEditorView: View {
     @Binding var pageID: UUID?
     /// Back to the grid.
     let onClose: () -> Void
+    /// How far the page is blown up past fitting the canvas — ⌘+ and ⌘−,
+    /// the mouse wheel, a pinch. Past 1 it scrolls.
+    @Binding var zoom: CGFloat
+
+    static let zoomRange: ClosedRange<CGFloat> = 1...4
+
+    @State private var scrollPosition = ScrollPosition()
+    @State private var scrollOffset: CGPoint = .zero
+    @State private var viewport: CGSize = .zero
+    /// Where the pointer was when the wheel or a pinch changed the zoom, so
+    /// that spot stays under it; a zoom from the menu keeps the middle still.
+    @State private var zoomAnchor: CGPoint?
 
     @State private var preview: CGImage?
     @State private var ordering = PartOrdering()
@@ -188,6 +200,7 @@ struct PageEditorView: View {
             }
             .menuIndicator(.hidden)
             .fixedSize()
+            .help("More page options")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -225,10 +238,12 @@ struct PageEditorView: View {
             Button("Redraw Parts") {
                 if let page { store.redrawParts(forPageID: page.id) }
             }
+            .help("Clear the parts and draw them again")
             Button("Save JPG…", systemImage: "square.and.arrow.down") {
                 if let page { Task { await store.runCombinedJPGExport(forPageID: page.id) } }
             }
             .disabled(page?.composition?.isComplete != true)
+            .help("Save the combined parts as one JPG")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -311,7 +326,7 @@ struct PageEditorView: View {
                 .foregroundStyle(.secondary)
 
             Button {
-                if let page { Task { await store.levelByText(forPageID: page.id) } }
+                if let page { Task { await store.levelByText(forPageIDs: [page.id]) } }
             } label: {
                 Label("Level by Text", systemImage: "text.alignleft").labelStyle(.iconOnly)
             }
@@ -382,9 +397,34 @@ struct PageEditorView: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            content
-                .padding(.trailing, 176)
-                .padding(24)
+            // The canvases fit the page to whatever room they are given, so
+            // zooming is giving them more room — the crop, the corners and the
+            // gestures all scale with it.
+            GeometryReader { geometry in
+                ScrollView([.horizontal, .vertical]) {
+                    // The margins grow with the page, so zooming is a pure
+                    // scale and the spot under the pointer stays put.
+                    content
+                        .padding(.trailing, 176 * zoom)
+                        .padding(24 * zoom)
+                        .frame(width: geometry.size.width * zoom, height: geometry.size.height * zoom)
+                }
+                .scrollPosition($scrollPosition)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(zoom > 1 ? .automatic : .hidden)
+                .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in
+                    scrollOffset = offset
+                }
+                .onAppear { viewport = geometry.size }
+                .onChange(of: geometry.size) { _, size in viewport = size }
+            }
+            .background {
+                CanvasZoomMonitor { factor, point in
+                    zoomAnchor = point
+                    zoom = min(max(zoom * factor, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+                }
+            }
+            .onChange(of: zoom) { old, new in keepAnchorStill(from: old, to: new) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) { hint }
@@ -432,6 +472,25 @@ struct PageEditorView: View {
         // anything standing on it — the hint, a spinner, a missing-file
         // notice — has to be drawn for a dark background.
         .environment(\.colorScheme, .dark)
+    }
+
+    /// Scrolls so the spot under the pointer — or the middle — is where it
+    /// was before the page grew or shrank around it.
+    private func keepAnchorStill(from old: CGFloat, to new: CGFloat) {
+        let anchor = zoomAnchor ?? CGPoint(x: viewport.width / 2, y: viewport.height / 2)
+        zoomAnchor = nil
+        guard old > 0 else { return }
+        let ratio = new / old
+        let x = (scrollOffset.x + anchor.x) * ratio - anchor.x
+        let y = (scrollOffset.y + anchor.y) * ratio - anchor.y
+        let target = CGPoint(
+            x: min(max(x, 0), max(0, viewport.width * new - viewport.width)),
+            y: min(max(y, 0), max(0, viewport.height * new - viewport.height))
+        )
+        scrollOffset = target
+        // After the content has grown: scrolled now, the old size would clamp
+        // the offset short of where it has to go.
+        Task { @MainActor in scrollPosition.scrollTo(point: target) }
     }
 
     @ViewBuilder

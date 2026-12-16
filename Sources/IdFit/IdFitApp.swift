@@ -130,9 +130,14 @@ struct PageActions {
     var selectAll: () -> Void
     var duplicateTitle: String
     var duplicate: () -> Void
-    /// Only the page being framed can be levelled: it reads that page's text.
+    /// Any page that is neither straightened nor composed can be levelled.
     var canLevel: Bool
     var level: () -> Void
+    var canZoomIn: Bool
+    var canZoomOut: Bool
+    /// One step in (+1) or out (−1) — the grid's pages or the editor's page;
+    /// nil is the usual size.
+    var zoom: (Int?) -> Void
     var mergeTitle: String
     var merge: () -> Void
 }
@@ -169,8 +174,9 @@ struct DocumentCommands: Commands {
                 .keyboardShortcut("c", modifiers: [])
                 .disabled(pages?.canCycleParts != true)
             Divider()
+            // ⌘A itself belongs to Edit > Select All, below; this names what
+            // it does here.
             Button(pages?.selectAllTitle ?? "Select All Pages") { pages?.selectAll() }
-                .keyboardShortcut("a", modifiers: .command)
                 .disabled(pages?.canSelectAll != true)
             Button(pages?.duplicateTitle ?? "Duplicate Page") { pages?.duplicate() }
                 .keyboardShortcut("d", modifiers: .command)
@@ -232,6 +238,37 @@ struct DocumentCommands: Commands {
         }
         // Printing is not something the app does, and ⌘P is combining.
         CommandGroup(replacing: .printItem) {}
+        // The system's Select All goes to whatever holds focus, and once the
+        // grid could hold focus it took ⌘A and did nothing with it. Text being
+        // edited still gets it; everywhere else it means the pages.
+        CommandGroup(replacing: .pasteboard) {
+            Button("Cut") { NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil) }
+                .keyboardShortcut("x", modifiers: .command)
+            Button("Copy") { NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil) }
+                .keyboardShortcut("c", modifiers: .command)
+            Button("Paste") { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
+                .keyboardShortcut("v", modifiers: .command)
+            Button("Select All") {
+                if NSApp.keyWindow?.firstResponder is NSText {
+                    NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+                } else {
+                    pages?.selectAll()
+                }
+            }
+            .keyboardShortcut("a", modifiers: .command)
+        }
+        CommandGroup(before: .toolbar) {
+            Button("Zoom In") { pages?.zoom(1) }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(pages?.canZoomIn != true)
+            Button("Zoom Out") { pages?.zoom(-1) }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(pages?.canZoomOut != true)
+            Button("Actual Size") { pages?.zoom(nil) }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(pages == nil)
+            Divider()
+        }
         CommandGroup(replacing: .importExport) {
             Button("Export…") { store?.isPresentingExport = true }
                 .keyboardShortcut("e", modifiers: .command)

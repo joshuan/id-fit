@@ -37,8 +37,19 @@ struct PageCell: View {
     var sourceRevision: Int = 0
     /// Which combined PDF-to-be this page belongs to, if any.
     var mergeNumber: Int? = nil
+    /// How much larger than usual the grid is drawing its pages (⌘+ / ⌘−).
+    var scale: CGFloat = 1
 
     @State private var thumbnail: CGImage?
+
+    /// A page drawn larger is read from a larger thumbnail, so zooming in
+    /// sharpens it rather than blowing up the small one.
+    private var thumbnailPixels: CGFloat { scale > 1 ? 1024 : 512 }
+
+    private struct ThumbnailRequest: Equatable {
+        let page: PageThumbnailKey
+        let maxPixel: CGFloat
+    }
 
     private var caption: String {
         if let pdfPage = page.source.pdfPage {
@@ -87,7 +98,7 @@ struct PageCell: View {
                         .controlSize(.small)
                 }
             }
-            .frame(height: layout.pictureHeight)
+            .frame(height: layout.pictureHeight * scale)
             // Marked for deletion: still there until the apply, so still shown,
             // but faded and labelled so it reads as on its way out.
             .opacity(page.isDeleted && layout != .result ? 0.35 : 1)
@@ -127,7 +138,10 @@ struct PageCell: View {
             }
         }
         .contentShape(Rectangle())
-        .task(id: PageThumbnailKey(page, outputRatio: outputRatio, sourceRevision: sourceRevision)) {
+        .task(id: ThumbnailRequest(
+            page: PageThumbnailKey(page, outputRatio: outputRatio, sourceRevision: sourceRevision),
+            maxPixel: thumbnailPixels
+        )) {
             guard !isMissing else { return }
             if let composition = page.composition, !composition.isComplete {
                 thumbnail = nil
@@ -142,7 +156,9 @@ struct PageCell: View {
                 try? await Task.sleep(for: .milliseconds(40))
                 guard !Task.isCancelled else { return }
             }
-            guard let image = await ThumbnailProvider.shared.thumbnail(for: page.source, in: folder) else { return }
+            guard let image = await ThumbnailProvider.shared.thumbnail(
+                for: page.source, in: folder, maxPixel: thumbnailPixels
+            ) else { return }
             guard !Task.isCancelled else { return }
             if page.composition != nil || page.quad != nil || page.tilt != 0 {
                 let page = page

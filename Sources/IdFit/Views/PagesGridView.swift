@@ -12,6 +12,8 @@ struct PagesGridView: View {
     /// Sends these pages' files to the Trash.
     let onToggleDeletion: ([UUID]) -> Void
     let onApply: (Set<UUID>) -> Void
+    /// How large the pages are drawn, one of `zoomScales`.
+    var zoom: CGFloat = 1
 
     @State private var drag: DragState?
     @State private var cellFrames: [UUID: CGRect] = [:]
@@ -25,7 +27,12 @@ struct PagesGridView: View {
     private static let cellMinimum: CGFloat = 160
     private static let cellSpacing: CGFloat = 16
     private static let gridPadding: CGFloat = 16
-    private let columns = [GridItem(.adaptive(minimum: cellMinimum, maximum: 240), spacing: cellSpacing)]
+    /// The sizes ⌘+ and ⌘− step through, 1 being the usual one.
+    static let zoomScales: [CGFloat] = [0.6, 0.8, 1, 1.3, 1.7, 2.2]
+    private var cellMinimum: CGFloat { Self.cellMinimum * zoom }
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: cellMinimum, maximum: cellMinimum * 1.5), spacing: Self.cellSpacing)]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -97,18 +104,29 @@ struct PagesGridView: View {
                 } label: {
                     Label("Rotate Left", systemImage: "rotate.left").labelStyle(.iconOnly)
                 }
-                .help("Rotate left")
+                .help("Rotate selected pages left (⌘L)")
                 Button {
                     store.rotatePages(ids: orderedSelection, by: 90)
                 } label: {
                     Label("Rotate Right", systemImage: "rotate.right").labelStyle(.iconOnly)
                 }
-                .help("Rotate right")
+                .help("Rotate selected pages right (⌘R)")
+
+                Button {
+                    let ids = orderedSelection
+                    Task { await store.levelByText(forPageIDs: ids) }
+                } label: {
+                    Label("Level by Text", systemImage: "text.alignleft").labelStyle(.iconOnly)
+                }
+                .disabled(store.isLevelling || !store.canLevel(pageIDs: orderedSelection))
+                .help("Turn selected pages so their lines of text run level (⌘T)")
 
                 Spacer()
 
                 Button("Select All") { selection = Set(store.state.pages.map(\.id)) }
+                    .help("Select every page (⌘A)")
                 Button("Deselect") { selection.removeAll() }
+                    .help("Clear the selection")
             }
             HStack(spacing: 12) {
                 Button("Auto-Straighten Selected", systemImage: "wand.and.rays") {
@@ -116,11 +134,13 @@ struct PagesGridView: View {
                     Task { await store.redetectEdges(forPageIDs: ids) }
                 }
                 .disabled(store.isDetectingEdges)
+                .help("Find edges and straighten the selected pages")
 
                 Button("Apply Selected to Originals…", systemImage: "doc.badge.arrow.up") {
                     onApply(selection)
                 }
                 .disabled(!canApply(selection))
+                .help("Write the selected pages' changes into their original files")
             }
         }
         .padding(.horizontal, 16)
@@ -158,6 +178,12 @@ struct PagesGridView: View {
                 guard let anchor = selectionAnchor else { return }
                 proxy.scrollTo(anchor, anchor: .center)
             }
+            // A new size moves every page; the one under the cursor stays in
+            // view.
+            .onChange(of: zoom) {
+                guard let page = cursorPage else { return }
+                proxy.scrollTo(page, anchor: .center)
+            }
             .onChange(of: cursor) { _, cursor in
                 guard let cursor else { return }
                 withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(cursor) }
@@ -176,7 +202,8 @@ struct PagesGridView: View {
             outputRatio: store.state.outputRatio(for: page),
             isMissing: store.missingSources.contains(page.source),
             sourceRevision: store.sourceRevision,
-            mergeNumber: page.mergeGroup.flatMap { mergeNumbers[$0] }
+            mergeNumber: page.mergeGroup.flatMap { mergeNumbers[$0] },
+            scale: zoom
         )
         // The slot left behind stays visible as an outline, so it is obvious
         // where the page will land.
@@ -301,7 +328,7 @@ struct PagesGridView: View {
     /// lays them out — the frames of cells scrolled out of view are stale.
     private var columnCount: Int {
         let available = gridWidth - 2 * Self.gridPadding
-        return max(1, Int((available + Self.cellSpacing) / (Self.cellMinimum + Self.cellSpacing)))
+        return max(1, Int((available + Self.cellSpacing) / (cellMinimum + Self.cellSpacing)))
     }
 
     /// Moves the cursor one page, or one row. Without Shift the page under it
@@ -344,7 +371,8 @@ struct PagesGridView: View {
                 folder: store.folderURL!,
                 outputRatio: store.state.outputRatio(for: store.state.pages[index]),
                 isMissing: store.missingSources.contains(store.state.pages[index].source),
-                sourceRevision: store.sourceRevision
+                sourceRevision: store.sourceRevision,
+                scale: zoom
             )
             .frame(width: drag.size.width, height: drag.size.height)
             .scaleEffect(1.04)

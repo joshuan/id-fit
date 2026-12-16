@@ -617,29 +617,50 @@ final class DocumentStore {
     /// Set while a page is being read for the lean of its text.
     private(set) var isLevelling = false
 
-    /// Turns a page level by the lines of text on it (`TextLeveler`), rather
-    /// than by its paper edges the way detection does. The framing it reads is
-    /// the page's own, so a dark lid around the paper does not get a say.
-    func levelByText(forPageID id: UUID) async {
-        guard let folderURL, !isLevelling,
-              let page = state.pages.first(where: { $0.id == id }),
-              page.quad == nil, page.composition == nil else { return }
-        let region = page.crop.flatMap { crop in
-            sourceSizes[page.source].map {
-                TiltGeometry.derivedQuad(crop: crop, tilt: page.tilt, sourceSize: $0).boundingCrop
+    /// Turns pages level by the lines of text on them (`TextLeveler`), rather
+    /// than by their paper edges the way detection does. The framing it reads
+    /// is each page's own, so a dark lid around the paper does not get a say.
+    ///
+    /// Pages are read side by side. Straightened and composed pages are left
+    /// alone — corners already say their angle — and so is a page without
+    /// lines to go by, which only gets a word when nothing levelled at all.
+    func levelByText(forPageIDs ids: [UUID]) async {
+        guard let folderURL, !isLevelling else { return }
+        let jobs: [(id: UUID, source: SourceRef, region: CropRect?)] = state.pages
+            .filter { ids.contains($0.id) && $0.quad == nil && $0.composition == nil }
+            .map { page in
+                let region = page.crop.flatMap { crop in
+                    sourceSizes[page.source].map {
+                        TiltGeometry.derivedQuad(crop: crop, tilt: page.tilt, sourceSize: $0).boundingCrop
+                    }
+                }
+                return (page.id, page.source, region)
             }
-        }
+        guard !jobs.isEmpty else { return }
         isLevelling = true
         defer { isLevelling = false }
-        let source = page.source
-        let tilt = await Task.detached(priority: .userInitiated) {
-            TextLeveler.levelingTilt(for: source, in: folderURL, region: region)
-        }.value
-        guard let tilt else {
-            lastError = "No lines of text were found on this page to level it by."
+        let tilts = await withTaskGroup(of: (UUID, Double?).self) { group in
+            for job in jobs {
+                group.addTask(priority: .userInitiated) {
+                    (job.id, TextLeveler.levelingTilt(for: job.source, in: folderURL, region: job.region))
+                }
+            }
+            var found: [UUID: Double] = [:]
+            for await (id, tilt) in group { found[id] = tilt }
+            return found
+        }
+        guard !tilts.isEmpty else {
+            lastError = jobs.count == 1
+                ? "No lines of text were found on this page to level it by."
+                : "No lines of text were found on these pages to level them by."
             return
         }
-        setTilt(tilt, forPageID: id)
+        for (id, tilt) in tilts { setTilt(tilt, forPageID: id) }
+    }
+
+    /// Whether any of these pages can be levelled by its text.
+    func canLevel(pageIDs ids: [UUID]) -> Bool {
+        state.pages.contains { ids.contains($0.id) && $0.quad == nil && $0.composition == nil }
     }
 
     /// Whether a page's crop is the app's own answer to its tilt rather than

@@ -15,6 +15,11 @@ struct WorkspaceView: View {
     @State private var selectionAnchor: UUID?
     @State private var isEditingCustomRatio = false
     @State private var applyRequest: ApplyRequest?
+    /// Steps into `PagesGridView.zoomScales`; kept across windows and launches,
+    /// since how large one likes the pages is not about any one folder.
+    @AppStorage("gridZoomStep") private var gridZoomStep = 2
+    /// Every page opens fitted.
+    @State private var editorZoom: CGFloat = 1
 
     private struct ApplyRequest: Identifiable {
         let id = UUID()
@@ -40,7 +45,10 @@ struct WorkspaceView: View {
                 // unwrapped copy: a keyboard shortcut fires the action it was
                 // registered with, and a captured page id would keep sending
                 // the arrows back to whichever page the editor opened on.
-                PageEditorView(store: store, pageID: $editingPageID, onClose: { close() })
+                PageEditorView(
+                    store: store, pageID: $editingPageID, onClose: { close() },
+                    zoom: $editorZoom
+                )
                     .transition(.opacity)
             } else {
                 PagesGridView(
@@ -49,7 +57,8 @@ struct WorkspaceView: View {
                     selectionAnchor: $selectionAnchor,
                     onOpen: { open($0) },
                     onToggleDeletion: { toggleDeletion($0) },
-                    onApply: { confirmApply(pageIDs: $0) }
+                    onApply: { confirmApply(pageIDs: $0) },
+                    zoom: PagesGridView.zoomScales[min(max(gridZoomStep, 0), PagesGridView.zoomScales.count - 1)]
                 )
                 .transition(.opacity)
             }
@@ -90,12 +99,16 @@ struct WorkspaceView: View {
             },
             duplicateTitle: actionTargets.count > 1 ? "Duplicate \(actionTargets.count) Pages" : "Duplicate Page",
             duplicate: { duplicate(actionTargets) },
-            canLevel: editedPage.flatMap { id in
-                store.state.pages.first(where: { $0.id == id }).map { $0.quad == nil && $0.composition == nil }
-            } ?? false,
+            canLevel: !store.isLevelling && store.canLevel(pageIDs: actionTargets),
             level: {
-                if let editedPage { Task { await store.levelByText(forPageID: editedPage) } }
+                let ids = actionTargets
+                Task { await store.levelByText(forPageIDs: ids) }
             },
+            canZoomIn: editedPage == nil
+                ? gridZoomStep < PagesGridView.zoomScales.count - 1
+                : editorZoom < PageEditorView.zoomRange.upperBound,
+            canZoomOut: editedPage == nil ? gridZoomStep > 0 : editorZoom > PageEditorView.zoomRange.lowerBound,
+            zoom: { zoom(by: $0) },
             mergeTitle: store.mergeTitle(for: actionTargets),
             merge: { store.toggleMerge(pageIDs: actionTargets) }
         ))
@@ -137,7 +150,27 @@ struct WorkspaceView: View {
     }
 
     private func open(_ id: UUID) {
+        editorZoom = 1
         withAnimation(.snappy(duration: 0.18)) { editingPageID = id }
+    }
+
+    // MARK: - Zoom
+
+    /// ⌘+ and ⌘− mean the pages in the grid and the page in the editor: a
+    /// step through the grid's sizes, or half as large again in the editor.
+    /// Nil goes back to the usual size (⌘0).
+    private func zoom(by step: Int?) {
+        if editedPage == nil {
+            let last = PagesGridView.zoomScales.count - 1
+            withAnimation(.snappy(duration: 0.2)) {
+                gridZoomStep = step.map { min(max(gridZoomStep + $0, 0), last) } ?? 2
+            }
+        } else {
+            let range = PageEditorView.zoomRange
+            let next: CGFloat = if let step { editorZoom * pow(1.5, CGFloat(step)) } else { 1 }
+            // Close enough to fitted is fitted, or ⌘− would stop a hair short.
+            editorZoom = next < 1.05 ? 1 : min(max(next, range.lowerBound), range.upperBound)
+        }
     }
 
     private func close() {
@@ -209,8 +242,8 @@ struct WorkspaceView: View {
             }
             .disabled(!store.canSave)
             .help(store.hasDocument
-                ? "Save changes to the document"
-                : "Write this folder's pages and crops to a document")
+                ? "Save changes to the document (⌘S)"
+                : "Write this folder's pages and crops to a document (⌘S)")
         }
         ToolbarItem {
             Button("Apply…", systemImage: "checkmark.circle") {
@@ -225,6 +258,7 @@ struct WorkspaceView: View {
                 store.isPresentingExport = true
             }
             .disabled(store.state.pages.isEmpty || store.isExporting)
+            .help("Export the pages to a PDF or to files (⌘E)")
         }
         ToolbarItem {
             Menu {
@@ -236,12 +270,14 @@ struct WorkspaceView: View {
                 Label("More", systemImage: "ellipsis.circle")
             }
             .disabled(store.state.pages.isEmpty || store.isExporting)
+            .help("More options")
         }
         ToolbarItem {
             Button("Open Folder…", systemImage: "folder") {
                 store.isPickingFolder = true
             }
             .disabled(store.isExporting)
+            .help("Open another folder of scans (⌘O)")
         }
     }
 
@@ -254,6 +290,7 @@ struct WorkspaceView: View {
             .font(.callout)
             Spacer()
             Button("Remove Them") { store.removeMissingPages() }
+                .help("Forget the pages whose files are gone")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

@@ -95,12 +95,36 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        await store.levelByText(forPageID: store.state.pages[0].id)
+        await store.levelByText(forPageIDs: [store.state.pages[0].id])
 
         #expect(store.lastError == nil)
         // The slider's own 0.2° step.
         #expect(abs(store.state.pages[0].tilt + 3) < 0.25)
         // A turned page is a framed page.
         #expect(store.state.pages[0].crop != nil)
+    }
+
+    @MainActor
+    @Test func everySelectedPageIsLevelledAtOnce() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("id-fit-level-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (name, lean) in [("a.png", 3.0), ("b.png", -2.0)] {
+            let destination = CGImageDestinationCreateWithURL(
+                folder.appendingPathComponent(name) as CFURL, UTType.png.identifier as CFString, 1, nil
+            )!
+            CGImageDestinationAddImage(destination, Self.page(lean: lean), nil)
+            #expect(CGImageDestinationFinalize(destination))
+        }
+
+        let store = DocumentStore()
+        await store.openFolder(folder)
+        await store.levelByText(forPageIDs: store.state.pages.map(\.id))
+
+        #expect(store.lastError == nil)
+        let tilts = Dictionary(uniqueKeysWithValues: store.state.pages.map { ($0.source.file, $0.tilt) })
+        #expect(abs(tilts["a.png"]! + 3) < 0.25)
+        #expect(abs(tilts["b.png"]! - 2) < 0.25)
     }
 }
