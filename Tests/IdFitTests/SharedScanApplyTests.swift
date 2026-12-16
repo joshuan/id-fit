@@ -307,7 +307,7 @@ import UniformTypeIdentifiers
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["scan.png"])
     }
 
-    @Test func resetRemovesEveryEditAndSurvivesReopeningWithACommonFormat() async throws {
+    @Test func resetRemovesEveryEditIncludingTheFormatAndSurvivesReopening() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("scan.png")
@@ -316,19 +316,20 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let id = store.state.pages[0].id
-        store.setAspectRatio(AspectRatio(width: 1, height: 1))
+        store.setAspectRatio(AspectRatio(width: 1, height: 1), forPageIDs: store.state.pages.map(\.id))
         store.rotatePage(id: id, by: 90)
         store.setTilt(3, forPageID: id)
         store.toggleStraightening(forPageID: id)
         store.resetPage(forPageID: id)
         #expect(!OriginalsWriter.isEdited(store.state.pages[0]))
-        #expect(store.state.outputRatio(for: store.state.pages[0]) == nil)
+        #expect((store.state.pages[0]).outputRatio == nil)
         store.saveDocument()
 
         let reopened = DocumentStore()
         await reopened.openFolder(folder)
         #expect(!OriginalsWriter.isEdited(reopened.state.pages[0]))
-        #expect(reopened.state.cropAspectRatio == AspectRatio(width: 1, height: 1))
+        // Reset gives up the page's format with the rest of its framing.
+        #expect(reopened.state.pages[0].aspectRatio == nil)
         await reopened.applyToOriginals(makeBackup: true)
         #expect(reopened.lastApplyResult == nil)
         #expect(try Data(contentsOf: file) == original)

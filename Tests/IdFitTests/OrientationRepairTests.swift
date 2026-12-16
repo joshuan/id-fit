@@ -43,13 +43,13 @@ import UniformTypeIdentifiers
     /// old guess would have produced for a tilted portrait page.
     private func writeLegacyState(to folder: URL, transposed: Bool) throws {
         var state = ProjectState(
-            cropAspectRatio: AspectRatio(width: 88, height: 125),
             pages: [Page(
                 source: SourceRef(file: "cover.png"),
                 crop: CropRect(x: 0.3, y: 0.12, width: 0.4, height: 0.74),
                 autoDetected: true,
                 transposedRatio: transposed,
-                quad: portraitDocument
+                quad: portraitDocument,
+                aspectRatio: AspectRatio(width: 88, height: 125)
             )]
         )
         state.version = 1
@@ -68,7 +68,7 @@ import UniformTypeIdentifiers
         // The document is plainly taller than it is wide, so the page must
         // hold the shape upright.
         #expect(!page.transposedRatio)
-        let target = try #require(store.state.outputRatio(for: page))
+        let target = try #require((page).outputRatio)
         #expect(abs(target - passport) < 0.001)
 
         // And the crop was reshaped to match, so nothing is stretched.
@@ -127,7 +127,7 @@ import UniformTypeIdentifiers
         for _ in 0..<4 {
             store.rotatePage(id: id, by: 90)
             let page = store.state.pages[0]
-            let target = try #require(store.state.outputRatio(for: page))
+            let target = try #require((page).outputRatio)
             let document = try #require(page.quad).rectifiedSize(sourceSize: size)
             let produced = page.rotation % 180 == 0
                 ? document.width / document.height
@@ -159,7 +159,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 88, height: 125))
+        store.setAspectRatio(AspectRatio(width: 88, height: 125), forPageIDs: store.state.pages.map(\.id))
         let id = store.state.pages[0].id
 
         // Claim the wrong way round, then start straightening: the corners
@@ -179,7 +179,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let page = store.state.pages[0]
-        let target = try #require(store.state.outputRatio(for: page))
+        let target = try #require((page).outputRatio)
 
         let rendered = try #require(
             PageRenderer.image(for: page, in: folder, outputRatio: target)

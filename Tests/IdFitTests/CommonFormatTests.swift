@@ -50,7 +50,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        #expect(store.state.cropAspectRatio == nil)
+        #expect(store.state.sharedFormat == nil)
 
         // Half the width, a quarter of the height of a 2000×1000 page →
         // 1000×250 pixels, i.e. 4:1.
@@ -60,7 +60,7 @@ import UniformTypeIdentifiers
         #expect(store.state.pages[0].crop == drawn)
         #expect(abs(try exportedRatio(store.state.pages[0], in: store) - 4) < 0.001)
         // The document is still mixed, and the other page is untouched.
-        #expect(store.state.cropAspectRatio == nil)
+        #expect(store.state.sharedFormat == nil)
         #expect(store.state.pages[1].crop == nil)
     }
 
@@ -76,7 +76,7 @@ import UniformTypeIdentifiers
         // 1000×250 against 360×960: two shapes, and nothing objects.
         #expect(abs(try exportedRatio(store.state.pages[0], in: store) - 4) < 0.001)
         #expect(abs(try exportedRatio(store.state.pages[1], in: store) - 0.375) < 0.001)
-        #expect(store.state.cropAspectRatio == nil)
+        #expect(store.state.sharedFormat == nil)
     }
 
     @Test func drawingOnARotatedPageUsesWhatTheUserSees() async throws {
@@ -131,7 +131,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 1, height: 1))
+        store.setAspectRatio(AspectRatio(width: 1, height: 1), forPageIDs: store.state.pages.map(\.id))
         let id = store.state.pages[0].id
         store.drawCrop(CropRect(x: 0.1, y: 0.1, width: 0.2, height: 0.4), onPageID: id)
         store.frameWholePage(forPageID: id)
@@ -153,9 +153,9 @@ import UniformTypeIdentifiers
         await store.openFolder(folder)
         let drawn = CropRect(x: 0.25, y: 0.3, width: 0.5, height: 0.25)
         store.drawCrop(drawn, onPageID: store.state.pages[0].id)
-        store.useFramingAsCommonFormat(fromPageID: store.state.pages[0].id)
+        store.useFramingAsFormat(fromPageID: store.state.pages[0].id, forPageIDs: store.state.pages.map(\.id))
 
-        let ratio = try #require(store.state.cropAspectRatio)
+        let ratio = try #require(store.state.sharedFormat)
         #expect(abs(ratio.ratio - 4) < 0.001)
 
         // The page it came from keeps exactly that framing…
@@ -180,7 +180,7 @@ import UniformTypeIdentifiers
         let theirs = CropRect(x: 0.1, y: 0.05, width: 0.4, height: 0.3)
         store.drawCrop(theirs, onPageID: store.state.pages[1].id)
 
-        store.useFramingAsCommonFormat(fromPageID: store.state.pages[0].id)
+        store.useFramingAsFormat(fromPageID: store.state.pages[0].id, forPageIDs: store.state.pages.map(\.id))
 
         let second = try #require(store.state.pages[1].crop)
         #expect(abs(try exportedRatio(store.state.pages[1], in: store) - 4) < 0.001)
@@ -199,9 +199,9 @@ import UniformTypeIdentifiers
         let page = store.state.pages[0]
         store.rotatePage(id: page.id, by: 90)
         store.drawCrop(CropRect(x: 0, y: 0, width: 1, height: 0.5), onPageID: page.id)
-        store.useFramingAsCommonFormat(fromPageID: page.id)
+        store.useFramingAsFormat(fromPageID: page.id, forPageIDs: store.state.pages.map(\.id))
 
-        let ratio = try #require(store.state.cropAspectRatio)
+        let ratio = try #require(store.state.sharedFormat)
         #expect(abs(ratio.ratio - 1) < 0.001)
         #expect(abs(try exportedRatio(store.state.pages[0], in: store) - 1) < 0.001)
     }
@@ -212,9 +212,9 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.useFramingAsCommonFormat(fromPageID: store.state.pages[0].id)
+        store.useFramingAsFormat(fromPageID: store.state.pages[0].id, forPageIDs: store.state.pages.map(\.id))
 
-        #expect(store.state.cropAspectRatio == nil)
+        #expect(store.state.sharedFormat == nil)
         #expect(store.state.pages.allSatisfy { $0.crop == nil })
     }
 
@@ -226,13 +226,13 @@ import UniformTypeIdentifiers
         await store.openFolder(folder)
         let drawn = CropRect(x: 0.1, y: 0.1, width: 0.6, height: 0.3)
         store.drawCrop(drawn, onPageID: store.state.pages[0].id)
-        store.useFramingAsCommonFormat(fromPageID: store.state.pages[0].id)
-        let expected = try #require(store.state.cropAspectRatio)
+        store.useFramingAsFormat(fromPageID: store.state.pages[0].id, forPageIDs: store.state.pages.map(\.id))
+        let expected = try #require(store.state.sharedFormat)
         store.saveDocument()
 
         let reopened = DocumentStore()
         await reopened.openFolder(folder)
-        #expect(reopened.state.cropAspectRatio == expected)
+        #expect(reopened.state.sharedFormat == expected)
         #expect(reopened.state.pages[0].crop == drawn)
     }
 
@@ -259,7 +259,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 1, height: 1))
+        store.setAspectRatio(AspectRatio(width: 1, height: 1), forPageIDs: store.state.pages.map(\.id))
         let id = store.state.pages[0].id
         store.setCrop(CropRect(x: 0, y: 0, width: 0.2, height: 0.4), forPageID: id)
 

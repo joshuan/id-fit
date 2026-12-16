@@ -55,7 +55,7 @@ struct PageEditorView: View {
         return page.rotation % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
     }
 
-    private var hasRatio: Bool { store.state.cropAspectRatio != nil }
+    private var hasRatio: Bool { page?.outputRatio != nil }
     private var isStraightened: Bool { page?.quad != nil }
     private var isComposed: Bool { page?.composition != nil }
 
@@ -175,22 +175,23 @@ struct PageEditorView: View {
                 }
                 .disabled(isComposed || isStraightened || (!hasRatio && page?.crop == nil))
 
-                Button("Apply This Framing to All Pages") {
-                    if let page { store.applyCropToAllPages(fromPageID: page.id) }
+                Button(targets.count > 1 ? "Apply This Framing to \(targets.count - 1) Other Selected Pages" : "Apply This Framing to Selected Pages") {
+                    if let page { store.applyCrop(fromPageID: page.id, toPageIDs: targets.filter { $0 != page.id }) }
                 }
-                .disabled(page?.crop == nil || isStraightened)
+                .disabled(page?.crop == nil || isStraightened || targets.count < 2)
+                .help("Frame the other selected pages the way this one is framed (select them with ⇧← ⇧→)")
 
-                Button("Use This Framing as Common Format") {
-                    if let page { store.useFramingAsCommonFormat(fromPageID: page.id) }
+                Button(targets.count > 1 ? "Use This Shape as Format for \(targets.count) Selected Pages" : "Use This Shape as Page Format") {
+                    if let page { store.useFramingAsFormat(fromPageID: page.id, forPageIDs: targets) }
                 }
                 .disabled(page?.crop == nil || isStraightened)
-                .help("Crop every page to the shape this one is framed with")
+                .help("Give the selected pages a format of the shape this page is framed with")
 
                 Button(orientationButtonTitle) {
                     if let page { store.toggleCropOrientation(forPageID: page.id) }
                 }
                 .disabled(isComposed || !hasRatio || isStraightened)
-                .help("Use the document's shape the other way round on this page")
+                .help("Use this page's format the other way round")
 
                 Divider()
 
@@ -386,7 +387,7 @@ struct PageEditorView: View {
 
     /// Names the shape the button would switch to, not the current one.
     private var orientationButtonTitle: String {
-        guard let page, let ratio = store.state.outputRatio(for: page) else {
+        guard let page, let ratio = page.outputRatio else {
             return "Flip Crop Orientation"
         }
         return ratio >= 1 ? "Make Crop Upright" : "Lay Crop Sideways"
@@ -464,7 +465,7 @@ struct PageEditorView: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                     PageCell(page: page, number: 0, folder: folder,
-                             outputRatio: store.state.outputRatio(for: page),
+                             outputRatio: page.outputRatio,
                              isMissing: store.missingSources.contains(page.source), layout: .result,
                              sourceRevision: store.sourceRevision)
                 }
@@ -594,7 +595,7 @@ struct PageEditorView: View {
                     // A quarter turn does not change which way a fine turn
                     // goes, so the same angle serves both spaces.
                     tilt: page.tilt,
-                    outputRatio: store.state.outputRatio(for: page),
+                    outputRatio: page.outputRatio,
                     onChange: { edited in
                         store.setCrop(CropGeometry.rotated(edited, by: -page.rotation), forPageID: page.id)
                     },

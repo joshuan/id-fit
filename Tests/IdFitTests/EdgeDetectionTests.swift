@@ -143,7 +143,7 @@ import UniformTypeIdentifiers
         // Suggestions start only when the user requests them.
         await store.redetectEdgesOnAllPages()
 
-        #expect(store.state.cropAspectRatio == nil)
+        #expect(store.state.sharedFormat == nil)
         // 720×1120 and 960×560 pixels of a 1200×1600 scan.
         var found: [Double] = []
         for (page, expected) in zip(store.state.pages, [720.0 / 1120, 960.0 / 560]) {
@@ -176,13 +176,13 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         await store.redetectEdgesOnAllPages()
 
         for page in store.state.pages {
             let crop = try #require(page.crop)
             let size = try #require(store.sourceSizes[page.source])
-            let target = try #require(store.state.outputRatio(for: page))
+            let target = try #require((page).outputRatio)
             #expect(crop.width < 0.95 || crop.height < 0.95)
             #expect(abs(CropGeometry.exportedRatio(crop, sourceSize: size, rotation: page.rotation) - target) < 0.01)
         }
@@ -243,7 +243,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         await store.redetectEdgesOnAllPages()
 
         let page = store.state.pages[0]
@@ -251,7 +251,7 @@ import UniformTypeIdentifiers
 
         let crop = try #require(page.crop)
         let size = try #require(store.sourceSizes[page.source])
-        let target = try #require(store.state.outputRatio(for: page))
+        let target = try #require((page).outputRatio)
         #expect(abs(CropGeometry.exportedRatio(crop, sourceSize: size, rotation: page.rotation) - target) < 0.01)
 
         // Refitted from the document itself rather than from the box around
@@ -270,7 +270,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         await store.redetectEdgesOnAllPages()
-        store.setAspectRatio(AspectRatio(width: 1, height: 1))
+        store.setAspectRatio(AspectRatio(width: 1, height: 1), forPageIDs: store.state.pages.map(\.id))
 
         let page = store.state.pages[0]
         let mine = CropGeometry.moved(
@@ -314,7 +314,7 @@ import UniformTypeIdentifiers
         // Give any stray background pass a chance to misbehave.
         try await Task.sleep(for: .milliseconds(600))
 
-        #expect(reopened.state.cropAspectRatio == nil)
+        #expect(reopened.state.sharedFormat == nil)
         #expect(reopened.state.pages[0].crop == nil)
     }
 

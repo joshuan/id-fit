@@ -33,7 +33,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
 
         let chosen = [store.state.pages[0].id, store.state.pages[2].id]
         store.rotatePages(ids: chosen, by: 90)
@@ -53,7 +53,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 88, height: 125))
+        store.setAspectRatio(AspectRatio(width: 88, height: 125), forPageIDs: store.state.pages.map(\.id))
         let before = store.state.pages
 
         let all = store.state.pages.map(\.id)

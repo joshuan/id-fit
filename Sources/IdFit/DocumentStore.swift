@@ -28,10 +28,6 @@ final class DocumentStore {
 
     var folderName: String { folderURL?.lastPathComponent ?? "" }
 
-    /// Handed to the exporters so a straightened page knows the shape it is
-    /// being mapped onto.
-    private var sharedRatio: AspectRatio? { state.cropAspectRatio }
-
     // MARK: - Opening
 
     private static let lastFolderKey = "lastFolderPath"
@@ -119,7 +115,7 @@ final class DocumentStore {
             }.value
             state.version = ProjectState.currentVersion
             alignOrientationsWithCorners()
-            normalizeCropsToSharedRatio()
+            normalizeCropsToFormats()
             refitTilts()
             // Opening a folder writes nothing into it. Only a folder that
             // already has a document gets kept up to date — including one
@@ -177,7 +173,7 @@ final class DocumentStore {
 
     /// Points a page at whichever way round its document actually lies.
     private func alignOrientation(ofPageAt index: Int, with quad: DocumentQuad) {
-        guard let ratio = state.cropAspectRatio?.ratio, ratio > 0,
+        guard let ratio = state.pages[index].aspectRatio?.ratio, ratio > 0,
               let size = sourceSizes[state.pages[index].source] else { return }
         let document = quad.rectifiedSize(sourceSize: size)
         guard document.width > 0, document.height > 0 else { return }
@@ -190,7 +186,7 @@ final class DocumentStore {
 
         state.pages[index].transposedRatio = sideways
         if let crop = state.pages[index].crop,
-           let target = state.outputRatio(for: state.pages[index]) {
+           let target = state.pages[index].outputRatio {
             state.pages[index].crop = CropGeometry.refit(
                 crop, outputRatio: target, sourceSize: size,
                 rotation: state.pages[index].rotation
@@ -198,18 +194,17 @@ final class DocumentStore {
         }
     }
 
-    /// Makes sure every page really does export at the shared ratio.
+    /// Makes sure every page with a format really does export at it.
     ///
-    /// Two cases need it on open: a scan added to the folder after the ratio
-    /// was chosen has no crop at all, and a page whose file was missing when
-    /// the ratio last changed still carries its old shape. Either one would
-    /// break the uniform export the ratio exists to guarantee.
-    private func normalizeCropsToSharedRatio() {
-        guard state.cropAspectRatio != nil else { return }
+    /// Two cases need it on open: a document from before formats were per
+    /// page hands its old format to pages that may have no crop yet, and a
+    /// page whose file was missing when its format changed still carries its
+    /// old shape. Either one would export a page at a shape nobody chose.
+    private func normalizeCropsToFormats() {
         for index in state.pages.indices {
             let page = state.pages[index]
             guard let size = sourceSizes[page.source],
-                  let target = state.outputRatio(for: page) else { continue }
+                  let target = page.outputRatio else { continue }
 
             guard let crop = page.crop else {
                 state.pages[index].crop = CropGeometry.centeredCrop(
@@ -448,7 +443,7 @@ final class DocumentStore {
                 let regions = entry.detection.regions
                 state.pages[index] = Page(
                     id: page.id, source: page.source, rotation: page.rotation, autoDetected: true,
-                    ignoresSharedRatio: true,
+                    isReset: true,
                     composition: PartComposition(regions: regions,
                                                  layout: page.composition?.layout ?? .vertical,
                                                  partCount: regions.count)
@@ -457,7 +452,7 @@ final class DocumentStore {
                 continue
             }
             state.pages[index].composition = nil
-            state.pages[index].ignoresSharedRatio = false
+            state.pages[index].isReset = false
             let sourceSize = sourceSizes[state.pages[index].source]
 
             // A page that is not photographed from an angle but simply lying
@@ -486,7 +481,7 @@ final class DocumentStore {
             state.pages[index].tilt = proposal?.tilt ?? 0
             var crop = proposal?.crop ?? entry.detection.crop
 
-            if let ratio = state.cropAspectRatio?.ratio {
+            if let ratio = state.pages[index].aspectRatio?.ratio {
                 guard let size = sourceSize else { continue }
 
                 // A page shot sideways is framed by the same shape turned on
@@ -503,7 +498,7 @@ final class DocumentStore {
                 state.pages[index].transposedRatio =
                     abs(found - 1 / ratio) < abs(found - ratio)
 
-                guard let target = state.outputRatio(for: state.pages[index]) else { continue }
+                guard let target = state.pages[index].outputRatio else { continue }
                 crop = CropGeometry.refit(
                     crop,
                     outputRatio: target,
@@ -511,7 +506,7 @@ final class DocumentStore {
                     rotation: state.pages[index].rotation
                 )
             }
-            // Without a common format the crop stands as detection left it,
+            // Without a format the crop stands as detection left it,
             // whatever shape that came out: one scan says nothing about how
             // the next one should be framed.
             state.pages[index].crop = crop
@@ -525,27 +520,23 @@ final class DocumentStore {
 
     // MARK: - Cropping
 
-    /// Chooses the format the whole document is cropped to, or gives that up.
+    /// Gives these pages a format, or frees them of one.
     ///
-    /// A format reshapes every page: pages already cropped keep their framing
-    /// and are refitted, the rest get a maximal centered crop. Passing nil is
-    /// the mixed mode, where each page keeps whatever crop it has and is free
-    /// to be framed on its own — so the crops stay, they simply stop being
-    /// held to one shape.
-    func setAspectRatio(_ ratio: AspectRatio?) {
-        state.cropAspectRatio = ratio
-
-        guard ratio != nil else {
-            scheduleSave()
-            return
-        }
-
-        for index in state.pages.indices {
-            state.pages[index].ignoresSharedRatio = false
+    /// A format reshapes each page it is given to: a page already cropped
+    /// keeps its framing refitted to the shape, one without gets the largest
+    /// centred crop, each holding it the way round it already does. Passing
+    /// nil frees the pages: their crops stay, simply no longer
+    /// held to a shape. A page made of parts has no one frame to shape.
+    func setAspectRatio(_ ratio: AspectRatio?, forPageIDs ids: some Collection<UUID>) {
+        for index in state.pages.indices where ids.contains(state.pages[index].id) {
+            guard state.pages[index].composition == nil else { continue }
+            state.pages[index].aspectRatio = ratio
+            guard let ratio, ratio.ratio > 0 else { continue }
+            state.pages[index].isReset = false
             let page = state.pages[index]
-            guard let size = sourceSizes[page.source],
-                  let target = state.outputRatio(for: page) else { continue }
-            if let existing = page.crop {
+            guard let size = sourceSizes[page.source] else { continue }
+            guard let target = state.pages[index].outputRatio else { continue }
+            if let existing = state.pages[index].crop {
                 state.pages[index].crop = CropGeometry.refit(
                     existing, outputRatio: target, sourceSize: size, rotation: page.rotation
                 )
@@ -567,7 +558,7 @@ final class DocumentStore {
 
     /// Turning a page turns its crop with it: the same corner of the document
     /// stays framed, and since the framed region now comes out the other way
-    /// round, the page switches to the sideways form of the shared ratio.
+    /// round, the page switches to the sideways form of its format.
     func rotatePage(id: UUID, by degrees: Int) {
         guard let index = state.pages.firstIndex(where: { $0.id == id }) else { return }
         state.pages[index].rotation = (((state.pages[index].rotation + degrees) % 360) + 360) % 360
@@ -669,7 +660,7 @@ final class DocumentStore {
     private func framingFollowsTilt(_ page: Page, sourceSize: CGSize) -> Bool {
         guard let crop = page.crop else { return true }
         return crop.isClose(to: TiltGeometry.inscribed(
-            outputRatio: state.outputRatio(for: page),
+            outputRatio: page.outputRatio,
             rotation: page.rotation,
             tilt: page.tilt,
             sourceSize: sourceSize
@@ -677,11 +668,11 @@ final class DocumentStore {
     }
 
     /// The frame a page gets for nothing. Nil when there is neither a turn nor
-    /// a common format to hold it to: a crop covering the whole scan says
+    /// a format to hold it to: a crop covering the whole scan says
     /// exactly what no crop says, and no crop is what hands the page back its
     /// draw gesture.
     private func autoFrame(for page: Page, sourceSize: CGSize) -> CropRect? {
-        let ratio = state.outputRatio(for: page)
+        let ratio = page.outputRatio
         guard page.tilt != 0 || ratio != nil else { return nil }
         return TiltGeometry.inscribed(
             outputRatio: ratio, rotation: page.rotation, tilt: page.tilt, sourceSize: sourceSize
@@ -785,7 +776,7 @@ final class DocumentStore {
         // Fall back to the upright box around the corners, so turning
         // straightening off still leaves the document framed.
         if let quad = page.quad {
-            if let size = sourceSizes[page.source], let target = state.outputRatio(for: page) {
+            if let size = sourceSizes[page.source], let target = page.outputRatio {
                 state.pages[index].crop = CropGeometry.refit(
                     quad.boundingCrop, outputRatio: target, sourceSize: size, rotation: page.rotation
                 )
@@ -810,7 +801,7 @@ final class DocumentStore {
 
         if let crop = state.pages[index].crop,
            let size = sourceSizes[state.pages[index].source],
-           let target = state.outputRatio(for: state.pages[index]) {
+           let target = state.pages[index].outputRatio {
             state.pages[index].crop = CropGeometry.refit(
                 crop, outputRatio: target, sourceSize: size, rotation: state.pages[index].rotation
             )
@@ -836,7 +827,7 @@ final class DocumentStore {
     /// Frames as much of the page as it can give — ⌘A in the editor.
     ///
     /// The whole scan where nothing constrains it; otherwise the largest frame
-    /// the common format and the page's tilt allow, which is the same answer
+    /// the page's format and tilt allow, which is the same answer
     /// a turned page is framed with on its own. A straightened page takes the
     /// scan's four corners, and a page made of parts has no one frame to give.
     func frameWholePage(forPageID id: UUID) {
@@ -850,7 +841,7 @@ final class DocumentStore {
         }
         guard let size = sourceSizes[page.source] else { return }
         let crop = TiltGeometry.inscribed(
-            outputRatio: state.outputRatio(for: page),
+            outputRatio: page.outputRatio,
             rotation: page.rotation,
             tilt: page.tilt,
             sourceSize: size
@@ -860,10 +851,11 @@ final class DocumentStore {
         scheduleSave()
     }
 
-    /// Takes the shape one page is framed with and makes it the format the
-    /// whole document shares — the way a document that matches no preset gets
-    /// a common format.
-    func useFramingAsCommonFormat(fromPageID id: UUID) {
+    /// Takes the shape one page is framed with and makes it the format of
+    /// these pages — the way pages that match no preset get one. The page
+    /// itself is among them, holding the shape the right way up and keeping
+    /// exactly the framing that defined it.
+    func useFramingAsFormat(fromPageID id: UUID, forPageIDs ids: some Collection<UUID>) {
         guard let index = state.pages.firstIndex(where: { $0.id == id }),
               let crop = state.pages[index].crop,
               let size = sourceSizes[state.pages[index].source] else { return }
@@ -879,11 +871,11 @@ final class DocumentStore {
         let height = (shown.height * displayed.height).rounded()
         guard width > 0, height > 0 else { return }
 
-        // The page that defines the format holds it the right way up.
+        let format = AspectRatio(width: width, height: height)
+        setAspectRatio(format, forPageIDs: Set(ids).subtracting([id]))
+        state.pages[index].aspectRatio = format
         state.pages[index].transposedRatio = false
-        // Every other page is refitted to the new format…
-        setAspectRatio(AspectRatio(width: width, height: height))
-        // …while this one keeps exactly the framing that defined it.
+        state.pages[index].isReset = false
         state.pages[index].crop = crop
         scheduleSave()
     }
@@ -899,10 +891,10 @@ final class DocumentStore {
     func resetCrop(forPageID id: UUID) {
         guard let index = state.pages.firstIndex(where: { $0.id == id }) else { return }
 
-        // Without a common format there is no shape to recentre onto, so
+        // Without a format there is no shape to recentre onto, so
         // resetting means no crop at all — which is also what hands the page
         // back its draw gesture.
-        guard let target = state.outputRatio(for: state.pages[index]) else {
+        guard let target = state.pages[index].outputRatio else {
             guard state.pages[index].crop != nil else { return }
             state.pages[index].crop = nil
             // A turned page has no "no crop" to go back to — the whole of it
@@ -921,31 +913,31 @@ final class DocumentStore {
     }
 
     /// Rejects all framing for this page, including a result still being computed.
-    /// The common format must not put a crop back on it when the folder reopens.
+    /// Its format goes too: reopening must not put back a crop the user rejected.
     func resetPage(forPageID id: UUID) {
         guard let index = state.pages.firstIndex(where: { $0.id == id }) else { return }
         dismissedDetections.insert(id)
         detectedQuads[id] = nil
         let page = state.pages[index]
-        let reset = Page(id: page.id, source: page.source, autoDetected: true, ignoresSharedRatio: true)
+        let reset = Page(id: page.id, source: page.source, autoDetected: true, isReset: true)
         guard page != reset else { return }
         state.pages[index] = reset
         scheduleSave()
     }
 
-    /// Copies one page's framing onto every page — handy when scans are
-    /// aligned the same way. With a common format each page is refitted to it,
-    /// so sources of different pixel sizes still export uniformly; without one
-    /// the pages simply share the same region of their scan.
-    func applyCropToAllPages(fromPageID id: UUID) {
+    /// Copies one page's framing onto these pages — handy when scans are
+    /// aligned the same way. A page with a format is refitted to it, so
+    /// sources of different pixel sizes still export uniformly; one without
+    /// simply shares the same region of its scan.
+    func applyCrop(fromPageID id: UUID, toPageIDs ids: some Collection<UUID>) {
         guard let template = state.pages.first(where: { $0.id == id })?.crop else { return }
-        for index in state.pages.indices {
+        for index in state.pages.indices where ids.contains(state.pages[index].id) {
             // The page the framing came from is already framed as asked;
             // running it through the fit again could only nudge it.
             guard state.pages[index].id != id else { continue }
             guard state.pages[index].composition == nil else { continue }
-            state.pages[index].ignoresSharedRatio = false
-            guard let target = state.outputRatio(for: state.pages[index]) else {
+            state.pages[index].isReset = false
+            guard let target = state.pages[index].outputRatio else {
                 // Nothing to fit it to: the same region of the scan is as
                 // close to the same framing as this can get.
                 state.pages[index].crop = template
@@ -973,13 +965,13 @@ final class DocumentStore {
             let first = page.composition?.regions.first
             state.pages[index] = Page(
                 id: id, source: page.source, rotation: page.rotation, crop: first?.boundingCrop,
-                autoDetected: true, quad: first, ignoresSharedRatio: true
+                autoDetected: true, quad: first, isReset: true
             )
         } else {
             let regions = page.composition?.regions ?? []
             state.pages[index] = Page(
                 id: id, source: page.source, rotation: page.rotation, autoDetected: true,
-                ignoresSharedRatio: true,
+                isReset: true,
                 composition: PartComposition(regions: regions, layout: page.composition?.layout ?? .vertical,
                                              partCount: count)
             )
@@ -1085,13 +1077,12 @@ final class DocumentStore {
 
         // Marked for deletion means not part of the document any more.
         let pages = state.pages.filter { !$0.isDeleted }
-        let ratio = sharedRatio
         let options = exportOptions
         do {
             let result = try await Task.detached(priority: .userInitiated) {
                 try FileExporter.export(
                     pages: pages, folder: folderURL, to: destination,
-                    format: options.format, naming: options.naming, sharedRatio: ratio
+                    format: options.format, naming: options.naming
                 )
             }.value
             lastExport = (destination, PDFExporter.Result(
@@ -1152,12 +1143,11 @@ final class DocumentStore {
         lastExport = nil
 
         let pages = state.pages.filter { !$0.isDeleted }
-        let ratio = sharedRatio
         do {
             let result = try await Task.detached(priority: .userInitiated) {
                 try PDFExporter.export(
                     pages: pages, folder: folderURL, to: destination,
-                    paper: paper, sharedRatio: ratio
+                    paper: paper
                 )
             }.value
             rememberExportInsideFolder(destination)
@@ -1235,12 +1225,11 @@ final class DocumentStore {
         lastError = nil
 
         let pages = state.pages
-        let ratio = sharedRatio
         do {
             let result = try await Task.detached(priority: .userInitiated) {
                 try OriginalsWriter.apply(
                     pages: pages, folder: folderURL,
-                    makeBackup: makeBackup, sharedRatio: ratio, pageIDs: pageIDs
+                    makeBackup: makeBackup, pageIDs: pageIDs
                 )
             }.value
 
@@ -1261,7 +1250,10 @@ final class DocumentStore {
                 state.pages[index].tilt = 0
                 state.pages[index].quad = nil
                 state.pages[index].composition = nil
-                state.pages[index].ignoresSharedRatio = true
+                state.pages[index].isReset = true
+                // The file is the shape now; holding the page to a format
+                // would crop it a second time.
+                state.pages[index].aspectRatio = nil
                 detectedQuads[state.pages[index].id] = nil
             }
             // A combined PDF takes the place of the first of its pages, worked

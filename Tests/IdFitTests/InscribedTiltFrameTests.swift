@@ -227,14 +227,14 @@ import UniformTypeIdentifiers
         let (store, folder) = try await openUnframed()
         defer { try? FileManager.default.removeItem(at: folder) }
         let id = try #require(store.state.pages.first).id
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
 
         store.setTilt(7, forPageID: id)
 
         let page = store.state.pages[0]
         let size = try #require(store.sourceSizes[page.source])
         let crop = try #require(page.crop)
-        let target = try #require(store.state.outputRatio(for: page))
+        let target = try #require((page).outputRatio)
         #expect(abs(CropGeometry.exportedRatio(crop, sourceSize: size, rotation: page.rotation) - target) < 0.01)
         #expect(crop.isClose(to: TiltGeometry.inscribed(
             outputRatio: target, rotation: page.rotation, tilt: page.tilt, sourceSize: size

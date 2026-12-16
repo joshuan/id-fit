@@ -48,7 +48,7 @@ struct PageFilmstrip: View {
                 page: page,
                 number: index + 1,
                 folder: store.folderURL!,
-                outputRatio: store.state.outputRatio(for: page),
+                outputRatio: page.outputRatio,
                 isMissing: store.missingSources.contains(page.source),
                 layout: .filmstrip,
                 sourceRevision: store.sourceRevision,

@@ -82,7 +82,7 @@ import UniformTypeIdentifiers
 
         // 3. Choose one aspect ratio for the whole document, and rotate the
         //    landscape scan upright.
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         let landscape = try #require(store.state.pages.first { $0.source.file == "scan-10.png" })
         store.rotatePage(id: landscape.id, by: 90)
 
@@ -93,19 +93,19 @@ import UniformTypeIdentifiers
             try #require(first.crop),
             corner: .topLeft,
             toPixelPoint: CGPoint(x: 120, y: 120),
-            outputRatio: try #require(store.state.outputRatio(for: first)),
+            outputRatio: try #require((first).outputRatio),
             sourceSize: try #require(store.sourceSizes[first.source]),
             rotation: first.rotation
         )
         store.setCrop(tightened, forPageID: first.id)
-        store.applyCropToAllPages(fromPageID: first.id)
+        store.applyCrop(fromPageID: first.id, toPageIDs: store.state.pages.map(\.id))
 
         // Every page now exports at the document's shape, whatever its
         // source — upright, or laid sideways where the page was turned.
         for page in store.state.pages {
             let crop = try #require(page.crop)
             let size = try #require(store.sourceSizes[page.source])
-            let target = try #require(store.state.outputRatio(for: page))
+            let target = try #require((page).outputRatio)
             #expect(abs(target - a4) < 0.001 || abs(target - 1 / a4) < 0.001)
             #expect(abs(CropGeometry.exportedRatio(crop, sourceSize: size, rotation: page.rotation) - target) < 0.001)
         }
@@ -150,7 +150,7 @@ import UniformTypeIdentifiers
         let synced = DocumentStore()
         await synced.openFolder(elsewhere)
         #expect(synced.state.pages.map(\.source) == expectedOrder)
-        #expect(synced.state.cropAspectRatio == AspectRatio(width: 210, height: 297))
+        #expect(synced.state.sharedFormat == AspectRatio(width: 210, height: 297))
         #expect(synced.state.pages.map(\.crop) == store.state.pages.map(\.crop))
         #expect(synced.state.pages.map(\.rotation) == store.state.pages.map(\.rotation))
         #expect(synced.missingSources.isEmpty)
@@ -162,7 +162,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 85.6, height: 54))
+        store.setAspectRatio(AspectRatio(width: 85.6, height: 54), forPageIDs: store.state.pages.map(\.id))
         store.saveDocument()
 
         let contents = try String(contentsOf: StateStore.stateFileURL(for: folder), encoding: .utf8)
@@ -177,7 +177,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         store.movePage(id: store.state.pages[4].id, toIndex: 0)
         let order = store.state.pages.map(\.source)
         store.saveDocument()
@@ -190,17 +190,45 @@ import UniformTypeIdentifiers
 
         #expect(reopened.state.pages.map(\.source) == order + [SourceRef(file: "aaa-late.png")])
 
-        // The new page is cropped to the document's ratio straight away —
-        // otherwise it would be the one page breaking the uniform export.
-        let crop = try #require(reopened.state.pages.last?.crop)
-        let size = try #require(reopened.sourceSizes[SourceRef(file: "aaa-late.png")])
-        #expect(abs(CropGeometry.exportedRatio(crop, sourceSize: size) - a4) < 0.001)
+        // The new page arrives free: a format is chosen for the pages it is
+        // meant for, and nobody has chosen one for this page yet.
+        let late = try #require(reopened.state.pages.last)
+        #expect(late.aspectRatio == nil)
+        #expect(late.crop == nil)
 
-        // Which also means every page in the document matches.
-        for page in reopened.state.pages {
+        // The pages that were given A4 still hold it.
+        for page in reopened.state.pages.dropLast() {
             let pageCrop = try #require(page.crop)
             let pageSize = try #require(reopened.sourceSizes[page.source])
             #expect(abs(CropGeometry.exportedRatio(pageCrop, sourceSize: pageSize, rotation: page.rotation) - a4) < 0.001)
         }
+    }
+
+    /// A folder often holds an A4 letter beside a passport: a format goes to
+    /// the pages it was chosen for and no others.
+    @Test func aFormatChangesOnlyThePagesItWasChosenFor() async throws {
+        let folder = try makeMessyScanFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let store = DocumentStore()
+        await store.openFolder(folder)
+        let ids = store.state.pages.map(\.id)
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: ids.prefix(2))
+        store.setAspectRatio(AspectRatio(width: 88, height: 125), forPageIDs: [ids[2]])
+
+        #expect(store.state.pages[0].aspectRatio == AspectRatio(width: 210, height: 297))
+        #expect(store.state.pages[1].aspectRatio == AspectRatio(width: 210, height: 297))
+        #expect(store.state.pages[2].aspectRatio == AspectRatio(width: 88, height: 125))
+        for page in store.state.pages.dropFirst(3) {
+            #expect(page.aspectRatio == nil)
+            #expect(page.crop == nil)
+        }
+
+        // Freeing a page keeps its crop and stops holding it to a shape.
+        let crop = store.state.pages[0].crop
+        store.setAspectRatio(nil, forPageIDs: [ids[0]])
+        #expect(store.state.pages[0].aspectRatio == nil)
+        #expect(store.state.pages[0].crop == crop)
+        #expect(store.state.pages[1].aspectRatio == AspectRatio(width: 210, height: 297))
     }
 }

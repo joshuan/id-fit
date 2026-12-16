@@ -21,8 +21,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let state = ProjectState(
-            cropAspectRatio: AspectRatio(width: 1, height: 1.414),
-            pages: [Page(source: SourceRef(file: "scan.png"))]
+            pages: [Page(source: SourceRef(file: "scan.png"), aspectRatio: AspectRatio(width: 1, height: 1.414))]
         )
         try StateStore.save(state, to: folder)
         let loaded = try StateStore.load(from: folder)

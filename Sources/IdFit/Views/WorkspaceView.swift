@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Framing used to happen in a sheet. Keeping it in the window means the
 /// document stays visible while a page is being framed, and the toolbar's
-/// document-wide controls (the shared ratio above all) stay reachable instead
+/// controls (the format menu above all) stay reachable instead
 /// of being blocked by a modal.
 struct WorkspaceView: View {
     @Bindable var store: DocumentStore
@@ -127,8 +127,8 @@ struct WorkspaceView: View {
             merge: { store.toggleMerge(pageIDs: actionTargets) }
         ))
         .sheet(isPresented: $isEditingCustomRatio) {
-            CustomRatioSheet(current: store.state.cropAspectRatio) { ratio in
-                store.setAspectRatio(ratio)
+            CustomRatioSheet(current: commonFormat) { ratio in
+                store.setAspectRatio(ratio, forPageIDs: actionTargets)
             }
         }
         .sheet(item: $applyRequest) { request in
@@ -222,6 +222,12 @@ struct WorkspaceView: View {
         return selected
     }
 
+    /// The format the target pages share, to start the custom sheet from.
+    private var commonFormat: AspectRatio? {
+        let formats = store.state.pages.filter { actionTargets.contains($0.id) }.compactMap(\.aspectRatio)
+        return formats.first
+    }
+
     /// Marking the page being framed moves the editor on to the next page,
     /// the way deleting one would: a run of unwanted scans is gone through
     /// with ⌘⌫ alone. Taking a mark back stays where it is.
@@ -267,7 +273,7 @@ struct WorkspaceView: View {
             .help("Find edges and straighten all pages; review before applying to originals")
         }
         ToolbarItem {
-            AspectRatioMenu(store: store, isEditingCustom: $isEditingCustomRatio)
+            AspectRatioMenu(store: store, targets: actionTargets, isEditingCustom: $isEditingCustomRatio)
                 .disabled(store.isExporting)
         }
         ToolbarItem {

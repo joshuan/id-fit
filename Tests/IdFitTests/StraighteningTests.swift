@@ -251,7 +251,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         await store.redetectEdgesOnAllPages()
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         store.setQuad(tilted, forPageID: store.state.pages[0].id)
 
         let output = folder.deletingLastPathComponent()
@@ -321,7 +321,7 @@ import UniformTypeIdentifiers
         // Settles the background pass, so nothing arrives after the corners
         // are set and flattens the page again.
         await store.redetectEdgesOnAllPages()
-        #expect(store.state.cropAspectRatio == nil)
+        #expect(store.state.sharedFormat == nil)
         store.setQuad(wide, forPageID: store.state.pages[0].id)
 
         let output = folder.deletingLastPathComponent()

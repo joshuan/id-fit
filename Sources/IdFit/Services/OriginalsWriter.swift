@@ -112,7 +112,7 @@ enum OriginalsWriter {
         // A selected framing sharing their source gets its own file instead.
         // A page explicitly reset with Esc also keeps its untouched source.
         let reserved = Set(pages.filter {
-            !selected.contains($0.id) || ($0.ignoresSharedRatio && !isEdited($0))
+            !selected.contains($0.id) || ($0.isReset && !isEdited($0))
                 || $0.composition?.isComplete == false
         }.map(\.source))
         var keeper: [SourceRef: Page] = [:]
@@ -179,7 +179,6 @@ enum OriginalsWriter {
         pages: [Page],
         folder: URL,
         makeBackup: Bool,
-        sharedRatio: AspectRatio? = nil,
         pageIDs: Set<UUID>? = nil
     ) throws -> Result {
         let division = divide(pages, pageIDs: pageIDs)
@@ -204,7 +203,7 @@ enum OriginalsWriter {
         var mergeFailed = false
         for (group, name) in zip(division.merges, names) {
             do {
-                try writeMerged(group, named: name, in: folder, sharedRatio: sharedRatio)
+                try writeMerged(group, named: name, in: folder)
                 if let id = group.first?.mergeGroup {
                     result.merged.append(Merged(group: id, file: name, pageCount: group.count))
                 }
@@ -241,7 +240,7 @@ enum OriginalsWriter {
             let name = freeName(basedOn: page.source.file, avoiding: taken)
             do {
                 result.newSources[page.id] = try writeCopy(
-                    of: page, from: url, named: name, in: folder, sharedRatio: sharedRatio
+                    of: page, from: url, named: name, in: folder
                 )
                 taken.insert(name)
                 result.createdFiles.append(name)
@@ -268,7 +267,7 @@ enum OriginalsWriter {
                 if url.pathExtension.lowercased() == "pdf" {
                     try applyToPDF(
                         at: url, pages: filePages, folder: folder,
-                        backupFolder: backupFolder, sharedRatio: sharedRatio
+                        backupFolder: backupFolder
                     )
                     applied = filePages.map(\.id)
                 } else {
@@ -277,7 +276,7 @@ enum OriginalsWriter {
                     guard let page = filePages.first else { continue }
                     try applyToImage(
                         at: url, page: page, folder: folder,
-                        backupFolder: backupFolder, sharedRatio: sharedRatio
+                        backupFolder: backupFolder
                     )
                     applied = [page.id]
                 }
@@ -306,15 +305,14 @@ enum OriginalsWriter {
     private static func writeMerged(
         _ pages: [Page],
         named name: String,
-        in folder: URL,
-        sharedRatio: AspectRatio?
+        in folder: URL
     ) throws {
         let destination = folder.appendingPathComponent(name)
         let temp = destination.deletingLastPathComponent()
             .appendingPathComponent(".id-fit-tmp-\(UUID().uuidString).pdf")
         defer { try? FileManager.default.removeItem(at: temp) }
         let exported = try PDFExporter.export(
-            pages: pages, folder: folder, to: temp, paper: .fitContent, sharedRatio: sharedRatio
+            pages: pages, folder: folder, to: temp, paper: .fitContent
         )
         guard exported.skippedPages.isEmpty, exported.exportedPages == pages.count else {
             throw ImageWriter.WriteError.encodingFailed(name)
@@ -412,14 +410,13 @@ enum OriginalsWriter {
         of page: Page,
         from url: URL,
         named name: String,
-        in folder: URL,
-        sharedRatio: AspectRatio?
+        in folder: URL
     ) throws -> SourceRef {
         let destination = folder.appendingPathComponent(name)
 
         if url.pathExtension.lowercased() == "pdf" {
             try writePDFCopy(
-                of: page, from: url, to: destination, in: folder, sharedRatio: sharedRatio
+                of: page, from: url, to: destination, in: folder
             )
             // One page, and it is the first one.
             return SourceRef(file: name, pdfPage: 0)
@@ -435,7 +432,7 @@ enum OriginalsWriter {
 
         guard let type = ImageWriter.contentType(forExtension: url.pathExtension),
               let content = PageRenderer.content(
-                  for: page, in: folder, outputRatio: page.outputRatio(sharedRatio: sharedRatio)
+                  for: page, in: folder, outputRatio: page.outputRatio
               ),
               case .image(let image) = content
         else { throw ImageWriter.WriteError.unsupportedFormat(url.lastPathComponent) }
@@ -450,8 +447,7 @@ enum OriginalsWriter {
         of page: Page,
         from url: URL,
         to destination: URL,
-        in folder: URL,
-        sharedRatio: AspectRatio?
+        in folder: URL
     ) throws {
         guard let document = PDFDocument(url: url),
               let original = document.page(at: page.source.pdfPage ?? 0)
@@ -464,7 +460,7 @@ enum OriginalsWriter {
 
         if page.composition != nil || page.quad != nil || page.tilt != 0 {
             guard let rasterized = rasterizedPage(
-                for: page, in: folder, replacing: original, sharedRatio: sharedRatio
+                for: page, in: folder, replacing: original
             ), let replacement = rasterized.page(at: 0) else {
                 throw ImageWriter.WriteError.encodingFailed(url.lastPathComponent)
             }
@@ -492,12 +488,11 @@ enum OriginalsWriter {
         at url: URL,
         page: Page,
         folder: URL,
-        backupFolder: URL?,
-        sharedRatio: AspectRatio?
+        backupFolder: URL?
     ) throws {
         guard let type = ImageWriter.contentType(forExtension: url.pathExtension),
               let content = PageRenderer.content(
-                  for: page, in: folder, outputRatio: page.outputRatio(sharedRatio: sharedRatio)
+                  for: page, in: folder, outputRatio: page.outputRatio
               ),
               case .image(let image) = content
         else { throw ImageWriter.WriteError.unsupportedFormat(url.lastPathComponent) }
@@ -520,8 +515,7 @@ enum OriginalsWriter {
         at url: URL,
         pages: [Page],
         folder: URL,
-        backupFolder: URL?,
-        sharedRatio: AspectRatio?
+        backupFolder: URL?
     ) throws {
         guard let document = PDFDocument(url: url) else {
             throw ImageWriter.WriteError.unsupportedFormat(url.lastPathComponent)
@@ -538,7 +532,7 @@ enum OriginalsWriter {
 
             if page.composition != nil || page.quad != nil || page.tilt != 0 {
                 guard let source = rasterizedPage(
-                    for: page, in: folder, replacing: pdfPage, sharedRatio: sharedRatio
+                    for: page, in: folder, replacing: pdfPage
                 ), let replacement = source.page(at: 0) else {
                     throw ImageWriter.WriteError.encodingFailed(url.lastPathComponent)
                 }
@@ -593,14 +587,13 @@ enum OriginalsWriter {
     private static func rasterizedPage(
         for page: Page,
         in folder: URL,
-        replacing pdfPage: PDFPage,
-        sharedRatio: AspectRatio?
+        replacing pdfPage: PDFPage
     ) -> PDFDocument? {
         let box = pdfPage.bounds(for: .cropBox)
         guard box.width > 0, box.height > 0 else { return nil }
 
         guard let image = PageRenderer.image(
-            for: page, in: folder, outputRatio: page.outputRatio(sharedRatio: sharedRatio)
+            for: page, in: folder, outputRatio: page.outputRatio
         )
         else { return nil }
 
@@ -617,7 +610,7 @@ enum OriginalsWriter {
             size = CGSize(width: CGFloat(image.width) * pointsPerPixel,
                           height: CGFloat(image.height) * pointsPerPixel)
         } else {
-            guard let warped = warpedPageSize(for: page, displayed: displayed, sharedRatio: sharedRatio)
+            guard let warped = warpedPageSize(for: page, displayed: displayed)
             else { return nil }
             size = warped
         }
@@ -655,10 +648,9 @@ enum OriginalsWriter {
     /// never smaller than that region in either direction.
     private static func warpedPageSize(
         for page: Page,
-        displayed: CGSize,
-        sharedRatio: AspectRatio?
+        displayed: CGSize
     ) -> CGSize? {
-        let outputRatio = page.outputRatio(sharedRatio: sharedRatio)
+        let outputRatio = page.outputRatio
         let region: CropRect
         let aspect: Double
 

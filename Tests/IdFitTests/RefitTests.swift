@@ -91,7 +91,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
 
         // Frame the first page by hand, tighter and off to one side.
         let first = store.state.pages[0]
@@ -103,7 +103,7 @@ import UniformTypeIdentifiers
         mine = CropGeometry.moved(mine, byPixels: CGSize(width: -120, height: 40), sourceSize: size)
         store.setCrop(mine, forPageID: first.id)
 
-        store.applyCropToAllPages(fromPageID: first.id)
+        store.applyCrop(fromPageID: first.id, toPageIDs: store.state.pages.map(\.id))
 
         // The page it came from must not move at all.
         #expect(store.state.pages[0].crop == mine)
@@ -138,7 +138,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         let page = store.state.pages[0]
         let size = try #require(store.sourceSizes[page.source])
         let mine = CropGeometry.resized(

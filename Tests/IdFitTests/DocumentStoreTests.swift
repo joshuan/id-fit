@@ -79,7 +79,7 @@ import Testing
         let store = DocumentStore()
         await store.openFolder(folder)
         #expect(store.hasDocument)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         store.saveDocument()
 
         #expect(try names(in: folder) == ["Document.idfit", "a.jpg"])

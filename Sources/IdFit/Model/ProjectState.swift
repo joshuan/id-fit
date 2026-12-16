@@ -60,12 +60,17 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
     var crop: CropRect?
     /// Whether edge detection has already been requested or dismissed for this page.
     var autoDetected: Bool
-    /// A reset page stays outside the common format until framing is explicitly
-    /// requested again. Reopening must not restore a crop the user rejected.
-    var ignoresSharedRatio: Bool
+    /// Set by Esc (and by an apply, which leaves nothing to frame): the page
+    /// was put back to its scan as it is, so an apply keeps that scan rather
+    /// than handing it to a framed page beside it. Framing it again clears it.
+    var isReset: Bool
+    /// The shape this page is cropped to — A4, a passport page, a custom one —
+    /// or nil for a page framed freely at whatever shape suits it. Chosen per
+    /// page, for the pages selected when it is picked.
+    var aspectRatio: AspectRatio?
     /// Per-page composition, chosen manually or by explicit detection. Nil is the ordinary single-region editor.
     var composition: PartComposition?
-    /// Turns the document's aspect ratio on its side for this page.
+    /// Lays the page's format on its side.
     ///
     /// A passport photographed partly upright and partly sideways cannot be
     /// framed by one fixed orientation, but every page can still share one
@@ -103,7 +108,8 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         transposedRatio: Bool = false,
         quad: DocumentQuad? = nil,
         tilt: Double = 0,
-        ignoresSharedRatio: Bool = false,
+        isReset: Bool = false,
+        aspectRatio: AspectRatio? = nil,
         composition: PartComposition? = nil,
         isDeleted: Bool = false,
         mergeGroup: UUID? = nil
@@ -116,7 +122,8 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         self.transposedRatio = transposedRatio
         self.quad = quad
         self.tilt = tilt
-        self.ignoresSharedRatio = ignoresSharedRatio
+        self.isReset = isReset
+        self.aspectRatio = aspectRatio
         self.composition = composition
         self.isDeleted = isDeleted
         self.mergeGroup = mergeGroup
@@ -125,7 +132,9 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
     // Spelled out because writing both halves of Codable by hand stops the
     // compiler from working them out.
     private enum CodingKeys: String, CodingKey {
-        case id, source, rotation, crop, autoDetected, transposedRatio, quad, tilt, ignoresSharedRatio, composition
+        case id, source, rotation, crop, autoDetected, transposedRatio, quad, tilt, composition
+        case isReset = "ignoresSharedRatio"
+        case aspectRatio = "format"
         case isDeleted = "deleted"
         case mergeGroup = "merge"
     }
@@ -140,7 +149,8 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         self.transposedRatio = try container.decodeIfPresent(Bool.self, forKey: .transposedRatio) ?? false
         self.quad = try container.decodeIfPresent(DocumentQuad.self, forKey: .quad)
         self.tilt = try container.decodeIfPresent(Double.self, forKey: .tilt) ?? 0
-        self.ignoresSharedRatio = try container.decodeIfPresent(Bool.self, forKey: .ignoresSharedRatio) ?? false
+        self.isReset = try container.decodeIfPresent(Bool.self, forKey: .isReset) ?? false
+        self.aspectRatio = try container.decodeIfPresent(AspectRatio.self, forKey: .aspectRatio)
         self.composition = try container.decodeIfPresent(PartComposition.self, forKey: .composition)
         self.isDeleted = try container.decodeIfPresent(Bool.self, forKey: .isDeleted) ?? false
         self.mergeGroup = try container.decodeIfPresent(UUID.self, forKey: .mergeGroup)
@@ -158,7 +168,8 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
         try container.encode(transposedRatio, forKey: .transposedRatio)
         try container.encodeIfPresent(quad, forKey: .quad)
         if tilt != 0 { try container.encode(tilt, forKey: .tilt) }
-        if ignoresSharedRatio { try container.encode(true, forKey: .ignoresSharedRatio) }
+        if isReset { try container.encode(true, forKey: .isReset) }
+        try container.encodeIfPresent(aspectRatio, forKey: .aspectRatio)
         try container.encodeIfPresent(composition, forKey: .composition)
         if isDeleted { try container.encode(true, forKey: .isDeleted) }
         try container.encodeIfPresent(mergeGroup, forKey: .mergeGroup)
@@ -166,9 +177,10 @@ struct Page: Codable, Equatable, Identifiable, Sendable {
 }
 
 extension Page {
-    /// The document's shape as this page must hold it.
-    func outputRatio(sharedRatio: AspectRatio?) -> Double? {
-        guard composition == nil, !ignoresSharedRatio, let ratio = sharedRatio?.ratio, ratio > 0 else { return nil }
+    /// The proportions this page must export at: its format, laid on its side
+    /// when the page calls for it. Nil for a page free to be any shape.
+    var outputRatio: Double? {
+        guard composition == nil, let ratio = aspectRatio?.ratio, ratio > 0 else { return nil }
         return transposedRatio ? 1 / ratio : ratio
     }
 }
@@ -181,7 +193,6 @@ struct ProjectState: Codable, Equatable, Sendable {
     static let currentVersion = 2
 
     var version: Int
-    var cropAspectRatio: AspectRatio?
     var pages: [Page]
     /// Files this app wrote into the working folder — exported PDFs. They are
     /// skipped when scanning, so an export saved next to the scans does not
@@ -202,14 +213,12 @@ struct ProjectState: Codable, Equatable, Sendable {
 
     init(
         version: Int = Self.currentVersion,
-        cropAspectRatio: AspectRatio? = nil,
         pages: [Page] = [],
         exportedFiles: [String] = [],
         straightenByDefault: Bool = true,
         retainedSources: [SourceRef] = []
     ) {
         self.version = version
-        self.cropAspectRatio = cropAspectRatio
         self.pages = pages
         self.exportedFiles = exportedFiles
         self.straightenByDefault = straightenByDefault
@@ -219,14 +228,35 @@ struct ProjectState: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.version = try container.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
-        self.cropAspectRatio = try container.decodeIfPresent(AspectRatio.self, forKey: .cropAspectRatio)
         self.pages = try container.decodeIfPresent([Page].self, forKey: .pages) ?? []
+        // Documents from before formats were per page held one for the whole
+        // document. Every page it constrained takes it as its own.
+        if let shared = try container.decodeIfPresent(AspectRatio.self, forKey: .cropAspectRatio) {
+            for index in pages.indices where !pages[index].isReset && pages[index].composition == nil {
+                pages[index].aspectRatio = pages[index].aspectRatio ?? shared
+            }
+        }
         self.exportedFiles = try container.decodeIfPresent([String].self, forKey: .exportedFiles) ?? []
         self.retainedSources = try container.decodeIfPresent([SourceRef].self, forKey: .retainedSources) ?? []
         // A document written before there was a choice to record never said
         // no, so it is read the way a fresh folder is.
         self.straightenByDefault =
             try container.decodeIfPresent(Bool.self, forKey: .straightenByDefault) ?? true
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case version, pages, exportedFiles, retainedSources, straightenByDefault
+        /// Read only, to hand an old document's format to its pages.
+        case cropAspectRatio
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(version, forKey: .version)
+        try container.encode(pages, forKey: .pages)
+        try container.encode(exportedFiles, forKey: .exportedFiles)
+        try container.encode(retainedSources, forKey: .retainedSources)
+        try container.encode(straightenByDefault, forKey: .straightenByDefault)
     }
 
     /// Merges the state with the sources currently present in the folder:
@@ -241,13 +271,6 @@ struct ProjectState: Codable, Equatable, Sendable {
             result.pages.append(Page(source: ref))
         }
         return result
-    }
-
-    /// The proportions this page must export at: the document's shared ratio,
-    /// laid on its side when the page calls for it. Nil when the document has
-    /// no common format and this page is free to be whatever shape it likes.
-    func outputRatio(for page: Page) -> Double? {
-        page.outputRatio(sharedRatio: cropAspectRatio)
     }
 
     /// Sources referenced by pages but absent from the folder right now.

@@ -5,10 +5,10 @@ import Testing
 @Suite struct ProjectStateTests {
     @Test func codableRoundTrip() throws {
         let state = ProjectState(
-            cropAspectRatio: AspectRatio(width: 210, height: 297),
             pages: [
                 Page(source: SourceRef(file: "scan-01.jpg"), rotation: 90,
-                     crop: CropRect(x: 0.1, y: 0.2, width: 0.5, height: 0.6)),
+                     crop: CropRect(x: 0.1, y: 0.2, width: 0.5, height: 0.6),
+                     aspectRatio: AspectRatio(width: 210, height: 297)),
                 Page(source: SourceRef(file: "scans.pdf", pdfPage: 2)),
             ]
         )
@@ -17,13 +17,32 @@ import Testing
         #expect(decoded == state)
     }
 
+    /// A document from before formats were per page held one for all of it:
+    /// every page it held takes it, and a page that was reset stays free.
+    @Test func anOldSharedFormatGoesToThePagesItHeld() throws {
+        let json = """
+        {"cropAspectRatio": {"width": 210, "height": 297}, "pages": [
+            {"source": {"file": "a.jpg"}},
+            {"source": {"file": "b.jpg"}, "ignoresSharedRatio": true}
+        ]}
+        """
+        let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
+        #expect(state.pages[0].aspectRatio == AspectRatio(width: 210, height: 297))
+        #expect(state.pages[1].aspectRatio == nil)
+
+        // Written back, the format lives on the page alone.
+        let written = String(decoding: try JSONEncoder().encode(state), as: UTF8.self)
+        #expect(!written.contains("cropAspectRatio"))
+        #expect(written.contains("\"format\""))
+    }
+
     @Test func decodesMinimalJSONWithDefaults() throws {
         let json = """
         {"pages": [{"source": {"file": "a.jpg"}}]}
         """
         let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
         #expect(state.version == ProjectState.currentVersion)
-        #expect(state.cropAspectRatio == nil)
+        #expect(state.pages[0].aspectRatio == nil)
         #expect(state.pages.count == 1)
         #expect(state.pages[0].source == SourceRef(file: "a.jpg"))
         #expect(state.pages[0].rotation == 0)

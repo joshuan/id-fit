@@ -26,8 +26,7 @@ enum FileExporter {
         folder: URL,
         to destination: URL,
         format: ExportOptions.Format = .originalFormat,
-        naming: ExportOptions.Naming = .sequential,
-        sharedRatio: AspectRatio? = nil
+        naming: ExportOptions.Naming = .sequential
     ) throws -> Result {
         guard !isDescendant(destination, of: folder) else {
             throw ExportError.destinationInsideWorkingFolder
@@ -46,8 +45,7 @@ enum FileExporter {
                     names: &names,
                     folder: folder,
                     destination: destination,
-                    format: format,
-                    sharedRatio: sharedRatio
+                    format: format
                 )
                 written.append(name)
             } catch {
@@ -101,11 +99,10 @@ enum FileExporter {
         names: inout NameAllocator,
         folder: URL,
         destination: URL,
-        format: ExportOptions.Format,
-        sharedRatio: AspectRatio?
+        format: ExportOptions.Format
     ) throws -> String {
         let sourceURL = folder.appendingPathComponent(page.source.file)
-        let outputRatio = page.outputRatio(sharedRatio: sharedRatio)
+        let outputRatio = page.outputRatio
 
         if format == .jpeg || page.composition != nil {
             guard let image = PageRenderer.image(for: page, in: folder, outputRatio: outputRatio) else {
@@ -126,7 +123,7 @@ enum FileExporter {
             _ = try PDFExporter.export(
                 pages: [page], folder: folder,
                 to: destination.appendingPathComponent(name),
-                paper: .fitContent, sharedRatio: sharedRatio
+                paper: .fitContent
             )
             return name
         }

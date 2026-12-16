@@ -3,7 +3,7 @@ import AppKit
 /// Asks whether work that has never been written to a document should be kept.
 ///
 /// Opening a folder leaves nothing in it, so until somebody saves, the pages,
-/// the shared ratio and every detected crop live only in memory. Leaving that
+/// the formats and every detected crop live only in memory. Leaving that
 /// folder — or quitting — would take them with it, which is worth one
 /// question.
 @MainActor

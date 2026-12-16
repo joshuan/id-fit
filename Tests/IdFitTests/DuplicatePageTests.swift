@@ -35,7 +35,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 88, height: 125))
+        store.setAspectRatio(AspectRatio(width: 88, height: 125), forPageIDs: store.state.pages.map(\.id))
         let original = store.state.pages[0]
 
         store.duplicatePages(ids: [original.id])
@@ -69,7 +69,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 88, height: 125))
+        store.setAspectRatio(AspectRatio(width: 88, height: 125), forPageIDs: store.state.pages.map(\.id))
         let original = store.state.pages[0]
         store.duplicatePages(ids: [original.id])
         let copy = store.state.pages[1]
@@ -125,7 +125,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 88, height: 125))
+        store.setAspectRatio(AspectRatio(width: 88, height: 125), forPageIDs: store.state.pages.map(\.id))
         store.duplicatePages(ids: [store.state.pages[0].id])
 
         let result = try OriginalsWriter.apply(

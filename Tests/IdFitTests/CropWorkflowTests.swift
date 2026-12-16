@@ -61,7 +61,7 @@ import UniformTypeIdentifiers
         await store.openFolder(folder)
         #expect(store.sourceSizes.count == 4)
 
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
 
         for page in store.state.pages {
             let ratio = try #require(exportedRatio(page, in: store))
@@ -75,8 +75,8 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
-        store.setAspectRatio(AspectRatio(width: 85.6, height: 54))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
+        store.setAspectRatio(AspectRatio(width: 85.6, height: 54), forPageIDs: store.state.pages.map(\.id))
 
         let idCard = 85.6 / 54.0
         for page in store.state.pages {
@@ -93,12 +93,12 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 1, height: 1))
+        store.setAspectRatio(AspectRatio(width: 1, height: 1), forPageIDs: store.state.pages.map(\.id))
         let framed = store.state.pages.map(\.crop)
         #expect(framed.allSatisfy { $0 != nil })
 
-        store.setAspectRatio(nil)
-        #expect(store.state.cropAspectRatio == nil)
+        store.setAspectRatio(nil, forPageIDs: store.state.pages.map(\.id))
+        #expect(store.state.sharedFormat == nil)
         #expect(store.state.pages.map(\.crop) == framed)
 
         // And one page can now be reshaped on its own, with the rest of the
@@ -114,7 +114,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
 
         let first = store.state.pages[0]
         let tightened = CropGeometry.resized(
@@ -125,7 +125,7 @@ import UniformTypeIdentifiers
             sourceSize: try #require(store.sourceSizes[first.source])
         )
         store.setCrop(tightened, forPageID: first.id)
-        store.applyCropToAllPages(fromPageID: first.id)
+        store.applyCrop(fromPageID: first.id, toPageIDs: store.state.pages.map(\.id))
 
         for page in store.state.pages {
             let ratio = try #require(exportedRatio(page, in: store))
@@ -145,13 +145,13 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         let saved = store.state.pages.map(\.crop)
         store.saveDocument()
 
         let reopened = DocumentStore()
         await reopened.openFolder(folder)
-        #expect(reopened.state.cropAspectRatio == AspectRatio(width: 210, height: 297))
+        #expect(reopened.state.sharedFormat == AspectRatio(width: 210, height: 297))
         #expect(reopened.state.pages.map(\.crop) == saved)
     }
 
@@ -163,7 +163,7 @@ import UniformTypeIdentifiers
         await store.openFolder(folder)
         for ratio in [AspectRatio(width: 210, height: 297), AspectRatio(width: 35, height: 45),
                       AspectRatio(width: 297, height: 210), AspectRatio(width: 1, height: 1)] {
-            store.setAspectRatio(ratio)
+            store.setAspectRatio(ratio, forPageIDs: store.state.pages.map(\.id))
             for page in store.state.pages {
                 let crop = try #require(page.crop)
                 #expect(crop.x >= -0.0001)

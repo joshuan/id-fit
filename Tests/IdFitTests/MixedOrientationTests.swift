@@ -74,12 +74,12 @@ import UniformTypeIdentifiers
         await store.openFolder(folder)
         // The shape comes first: which way round a page holds it is only
         // decided against a format the document already has.
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         await store.redetectEdgesOnAllPages()
 
-        let ratio = try #require(store.state.cropAspectRatio?.ratio)
+        let ratio = try #require(store.state.sharedFormat?.ratio)
         for page in store.state.pages {
-            let target = try #require(store.state.outputRatio(for: page))
+            let target = try #require((page).outputRatio)
             // One shape for the document, held whichever way the page needs.
             #expect(abs(target - ratio) < 0.001 || abs(target - 1 / ratio) < 0.001)
             #expect(abs(try exported(page, in: store) - target) < 0.01)
@@ -98,7 +98,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         let id = store.state.pages[0].id
         #expect(abs(try exported(store.state.pages[0], in: store) - a4) < 0.001)
 
@@ -119,7 +119,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         store.toggleCropOrientation(forPageID: store.state.pages[1].id)
         store.saveDocument()
 
@@ -129,7 +129,7 @@ import UniformTypeIdentifiers
         #expect(reopened.state.pages[1].transposedRatio == true)
 
         // Picking a different shape keeps each page's own orientation.
-        reopened.setAspectRatio(AspectRatio(width: 85.6, height: 54))
+        reopened.setAspectRatio(AspectRatio(width: 85.6, height: 54), forPageIDs: reopened.state.pages.map(\.id))
         let idCard = 85.6 / 54.0
         #expect(abs(try exported(reopened.state.pages[0], in: reopened) - idCard) < 0.001)
         #expect(abs(try exported(reopened.state.pages[1], in: reopened) - 1 / idCard) < 0.001)
@@ -145,7 +145,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         store.toggleCropOrientation(forPageID: store.state.pages[1].id)
 
         let output = folder.deletingLastPathComponent()

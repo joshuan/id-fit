@@ -45,14 +45,14 @@ import Testing
         // A folder last opened by an earlier version.
         let legacy = folder.appendingPathComponent(StateStore.legacyFileName)
         let saved = ProjectState(
-            cropAspectRatio: AspectRatio(width: 88, height: 125),
-            pages: [Page(source: SourceRef(file: "a.jpg"), crop: CropRect(x: 0, y: 0, width: 0.5, height: 0.5))]
+            pages: [Page(source: SourceRef(file: "a.jpg"), crop: CropRect(x: 0, y: 0, width: 0.5, height: 0.5),
+                         aspectRatio: AspectRatio(width: 88, height: 125))]
         )
         try JSONEncoder().encode(saved).write(to: legacy)
 
         // Its work is read…
         let loaded = try #require(try StateStore.load(from: folder))
-        #expect(loaded.cropAspectRatio == AspectRatio(width: 88, height: 125))
+        #expect(loaded.pages.first?.aspectRatio == AspectRatio(width: 88, height: 125))
         #expect(loaded.pages.count == 1)
 
         // …and once written back, the visible document replaces the dotfile

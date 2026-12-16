@@ -84,7 +84,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
 
         let page = store.state.pages[0]
         let before = try #require(page.crop)
@@ -103,7 +103,7 @@ import UniformTypeIdentifiers
         let after = try #require(rotated.crop)
         #expect(rotated.transposedRatio)
         #expect(abs(exportedRatio(after, sourceSize: size, rotation: 90) - 1 / a4) < 0.0001)
-        #expect(abs(try #require(store.state.outputRatio(for: rotated)) - 1 / a4) < 0.0001)
+        #expect(abs(try #require((rotated).outputRatio) - 1 / a4) < 0.0001)
     }
 
     @MainActor
@@ -113,7 +113,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         let id = store.state.pages[0].id
         let original = store.state.pages[0]
 
@@ -131,7 +131,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         let id = store.state.pages[0].id
 
         store.rotatePage(id: id, by: 180)
@@ -146,7 +146,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         let id = store.state.pages[0].id
 
         // The document on this scan lies the other way round from the rest.
@@ -157,7 +157,7 @@ import UniformTypeIdentifiers
         let crop = try #require(page.crop)
         #expect(abs(exportedRatio(crop, sourceSize: CGSize(width: 600, height: 400), rotation: 0) - 1 / a4) < 0.0001)
         // Other pages are untouched by one page's orientation.
-        #expect(store.state.cropAspectRatio == AspectRatio(width: 210, height: 297))
+        #expect(store.state.sharedFormat == AspectRatio(width: 210, height: 297))
     }
 
     @MainActor

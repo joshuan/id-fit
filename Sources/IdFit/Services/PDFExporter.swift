@@ -57,14 +57,11 @@ enum PDFExporter {
 
     /// Writes the PDF. Pages whose source file is missing are skipped and
     /// reported rather than aborting the whole export.
-    /// - Parameter sharedRatio: the document's aspect ratio, needed to
-    ///   straighten pages whose corners are known.
     static func export(
         pages: [Page],
         folder: URL,
         to destination: URL,
-        paper: Paper,
-        sharedRatio: AspectRatio? = nil
+        paper: Paper
     ) throws -> Result {
         guard !pages.isEmpty else { throw ExportError.noPages }
         guard let context = CGContext(destination as CFURL, mediaBox: nil, nil) else {
@@ -76,7 +73,7 @@ enum PDFExporter {
 
         for page in pages {
             guard let content = PageRenderer.content(
-                for: page, in: folder, outputRatio: page.outputRatio(sharedRatio: sharedRatio)
+                for: page, in: folder, outputRatio: page.outputRatio
             ) else {
                 skipped.append(page.source.displayName)
                 continue

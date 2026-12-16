@@ -115,6 +115,20 @@ struct PageCell: View {
             .overlay(alignment: .topLeading) {
                 if layout != .result { badge }
             }
+            // The page's format, small in a corner, so which pages are held
+            // to A4 and which are free reads at a glance.
+            .overlay(alignment: .bottomLeading) {
+                if layout != .result, page.composition == nil, let format = page.aspectRatio {
+                    Text(format.badge)
+                        .font(layout == .grid ? .caption2.weight(.semibold) : .system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, layout == .grid ? 5 : 3)
+                        .padding(.vertical, layout == .grid ? 2 : 1)
+                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
+                        .padding(layout == .grid ? 6 : 4)
+                        .help("Cropped to \(AspectRatioPreset.matching(format)?.title ?? "a custom format (\(format.badge))")")
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if layout != .result, let mergeNumber, !page.isDeleted {
                     Label("PDF \(mergeNumber)", systemImage: "doc.on.doc.fill")
@@ -208,7 +222,7 @@ private struct CroppedImage: View {
                     .frame(width: fullWidth, height: fullHeight)
                     .offset(x: -crop.x * fullWidth, y: -crop.y * fullHeight)
             }
-            // Without a common format the crop's own proportions are the
+            // Without a format the crop's own proportions are the
             // page's, measured on the picture the crop was drawn over.
             .aspectRatio(outputRatio ?? shownRatio(crop), contentMode: .fit)
             .clipped()

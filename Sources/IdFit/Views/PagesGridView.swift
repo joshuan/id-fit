@@ -201,7 +201,7 @@ struct PagesGridView: View {
             page: page,
             number: index + 1,
             folder: store.folderURL!,
-            outputRatio: store.state.outputRatio(for: page),
+            outputRatio: page.outputRatio,
             isMissing: store.missingSources.contains(page.source),
             sourceRevision: store.sourceRevision,
             mergeNumber: page.mergeGroup.flatMap { mergeNumbers[$0] },
@@ -371,7 +371,7 @@ struct PagesGridView: View {
                 page: store.state.pages[index],
                 number: index + 1,
                 folder: store.folderURL!,
-                outputRatio: store.state.outputRatio(for: store.state.pages[index]),
+                outputRatio: store.state.pages[index].outputRatio,
                 isMissing: store.missingSources.contains(store.state.pages[index].source),
                 sourceRevision: store.sourceRevision,
                 scale: zoom

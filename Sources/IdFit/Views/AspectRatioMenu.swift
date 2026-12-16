@@ -1,21 +1,22 @@
 import SwiftUI
 
-/// The picker for the format the whole document is cropped to — or for mixed,
-/// where each page is framed on its own. It belongs in the window's toolbar
-/// rather than beside the crop controls: the format is a property of the whole
-/// document, not of the page being framed, and framing now happens in the same
-/// window, so the toolbar stays within reach.
+/// The picker for the format of the pages at hand — the ones selected in the
+/// grid, or in the editor the page shown (or the selection it is part of).
+/// It changes those pages and no others: a folder often holds an A4 letter
+/// beside a passport, and one format for all of it fits neither.
 struct AspectRatioMenu: View {
     let store: DocumentStore
+    /// The pages the choice goes to.
+    let targets: [UUID]
     @Binding var isEditingCustom: Bool
 
     var body: some View {
         Menu {
             ForEach(AspectRatioPreset.allCases) { preset in
                 Button {
-                    store.setAspectRatio(preset.aspectRatio)
+                    store.setAspectRatio(preset.aspectRatio, forPageIDs: targets)
                 } label: {
-                    if currentPreset == preset {
+                    if formats.count == 1, currentPreset == preset {
                         Label(preset.title, systemImage: "checkmark")
                     } else {
                         Text(preset.title)
@@ -27,21 +28,30 @@ struct AspectRatioMenu: View {
         } label: {
             Label(label, systemImage: "aspectratio")
         }
-        .help("One crop format for every page, or mixed")
+        .disabled(targets.isEmpty)
+        .help(targets.isEmpty
+            ? "Select pages to give them a format"
+            : targets.count == 1 ? "Format of this page" : "Format of the \(targets.count) selected pages")
+    }
+
+    /// The formats among the targets, nil standing for free.
+    private var formats: [AspectRatio?] {
+        var seen: [AspectRatio?] = []
+        for page in store.state.pages where targets.contains(page.id) && page.composition == nil {
+            if !seen.contains(page.aspectRatio) { seen.append(page.aspectRatio) }
+        }
+        return seen
     }
 
     private var currentPreset: AspectRatioPreset? {
-        AspectRatioPreset.matching(store.state.cropAspectRatio)
+        formats.count == 1 ? AspectRatioPreset.matching(formats[0]) : nil
     }
 
     private var label: String {
+        guard formats.count == 1 else { return formats.isEmpty ? "Format" : "Mixed Formats" }
         if let currentPreset { return currentPreset.title }
-        guard let ratio = store.state.cropAspectRatio else { return AspectRatioPreset.mixed.title }
-        return "Custom (\(formatted(ratio.width)) × \(formatted(ratio.height)))"
-    }
-
-    private func formatted(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(format: "%.2f", value)
+        guard let ratio = formats[0] else { return AspectRatioPreset.free.title }
+        return "Custom (\(AspectRatio.number(ratio.width)) × \(AspectRatio.number(ratio.height)))"
     }
 }
 

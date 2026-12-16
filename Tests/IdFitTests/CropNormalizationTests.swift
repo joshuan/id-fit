@@ -43,7 +43,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         store.saveDocument()
 
         // The folder is still syncing: one file disappears.
@@ -54,7 +54,7 @@ import UniformTypeIdentifiers
         await offline.openFolder(folder)
         #expect(offline.missingSources == [SourceRef(file: "away.png")])
         // The ratio changes while that page cannot be measured.
-        offline.setAspectRatio(AspectRatio(width: 85.6, height: 54))
+        offline.setAspectRatio(AspectRatio(width: 85.6, height: 54), forPageIDs: offline.state.pages.map(\.id))
         offline.saveDocument()
 
         // Its crop is untouched and therefore still A4-shaped.
@@ -81,9 +81,9 @@ import UniformTypeIdentifiers
 
         // Hand-written state with a crop that does not match its ratio.
         let state = ProjectState(
-            cropAspectRatio: AspectRatio(width: 210, height: 297),
             pages: [Page(source: SourceRef(file: "a.png"),
-                         crop: CropRect(x: 0, y: 0, width: 1, height: 1))]
+                         crop: CropRect(x: 0, y: 0, width: 1, height: 1),
+                         aspectRatio: AspectRatio(width: 210, height: 297))]
         )
         try StateStore.save(state, to: folder)
 
@@ -102,7 +102,7 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.setAspectRatio(AspectRatio(width: 210, height: 297))
+        store.setAspectRatio(AspectRatio(width: 210, height: 297), forPageIDs: store.state.pages.map(\.id))
         // Frame it somewhere off-centre so a needless refit would show up.
         let page = store.state.pages[0]
         let moved = CropGeometry.moved(
