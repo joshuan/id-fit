@@ -15,9 +15,17 @@ struct PagesGridView: View {
 
     @State private var drag: DragState?
     @State private var cellFrames: [UUID: CGRect] = [:]
+    /// The page the arrow keys move from — Finder's keyboard cursor. It is
+    /// the far end of a Shift-extended range, whose near end is the anchor.
+    @State private var cursor: UUID?
+    @State private var gridWidth: CGFloat = 0
+    @FocusState private var isFocused: Bool
 
     nonisolated private static let boardSpace = "board"
-    private let columns = [GridItem(.adaptive(minimum: 160, maximum: 240), spacing: 16)]
+    private static let cellMinimum: CGFloat = 160
+    private static let cellSpacing: CGFloat = 16
+    private static let gridPadding: CGFloat = 16
+    private let columns = [GridItem(.adaptive(minimum: cellMinimum, maximum: 240), spacing: cellSpacing)]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +39,35 @@ struct PagesGridView: View {
             }
         }
         .coordinateSpace(.named(Self.boardSpace))
+        // The grid takes the keyboard the way a Finder window does: arrows
+        // walk the pages, Shift stretches the selection, Space opens.
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            move(press.key, extending: press.modifiers.contains(.shift)) ? .handled : .ignored
+        }
+        .onKeyPress(.space) {
+            guard let page = cursorPage else { return .ignored }
+            onOpen(page)
+            return .handled
+        }
+        .onAppear {
+            cursor = selectionAnchor
+            isFocused = true
+        }
+        // A folder that has just been read starts with its first page under
+        // the cursor, and the window being re-enabled after reading is when
+        // the grid can take focus at all.
+        .onChange(of: store.state.pages.first?.id, initial: true) { _, first in
+            guard let first, selection.isEmpty, cursor == nil else { return }
+            selection = [first]
+            selectionAnchor = first
+            cursor = first
+        }
+        .onChange(of: store.isLoading) { _, loading in
+            if !loading { isFocused = true }
+        }
         .overlay {
             // Only while the folder itself is being read: once the pages are
             // known, each cell reports its own progress and a second spinner
@@ -103,7 +140,7 @@ struct PagesGridView: View {
                         cell(page: page, index: index)
                     }
                 }
-                .padding()
+                .padding(Self.gridPadding)
                 // Only the slots animate; the dragged card tracks the cursor
                 // directly, so it must not be part of this animation.
                 .animation(.snappy(duration: 0.25), value: store.state.pages.map(\.id))
@@ -121,6 +158,11 @@ struct PagesGridView: View {
                 guard let anchor = selectionAnchor else { return }
                 proxy.scrollTo(anchor, anchor: .center)
             }
+            .onChange(of: cursor) { _, cursor in
+                guard let cursor else { return }
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(cursor) }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
         }
     }
 
@@ -232,6 +274,8 @@ struct PagesGridView: View {
     /// page for framing. Command and Shift build a selection for the batch
     /// actions.
     private func click(page: Page, at index: Int) {
+        isFocused = true
+        cursor = page.id
         let modifiers = NSEvent.modifierFlags
         if modifiers.contains(.command) {
             if selection.contains(page.id) { selection.remove(page.id) } else { selection.insert(page.id) }
@@ -244,6 +288,50 @@ struct PagesGridView: View {
             selection = [page.id]
             selectionAnchor = page.id
         }
+    }
+
+    // MARK: - Keyboard
+
+    private var cursorPage: UUID? {
+        let ids = store.state.pages.map(\.id)
+        return [cursor, selectionAnchor].compactMap { $0 }.first(where: ids.contains) ?? ids.first
+    }
+
+    /// How many cells a row holds, worked out the way an adaptive grid item
+    /// lays them out — the frames of cells scrolled out of view are stale.
+    private var columnCount: Int {
+        let available = gridWidth - 2 * Self.gridPadding
+        return max(1, Int((available + Self.cellSpacing) / (Self.cellMinimum + Self.cellSpacing)))
+    }
+
+    /// Moves the cursor one page, or one row. Without Shift the page under it
+    /// becomes the selection and the new anchor; with Shift the selection is
+    /// the run from the anchor to the cursor.
+    private func move(_ key: KeyEquivalent, extending: Bool) -> Bool {
+        let ids = store.state.pages.map(\.id)
+        guard let current = cursorPage, let index = ids.firstIndex(of: current) else { return false }
+        let target: Int
+        switch key {
+        case .leftArrow: target = index - 1
+        case .rightArrow: target = index + 1
+        case .upArrow: target = index - columnCount
+        case .downArrow:
+            // Off the end of a short last row lands on the last page, as long
+            // as there is a row below to land in.
+            let lastRow = (ids.count - 1) / columnCount
+            target = index / columnCount < lastRow ? min(index + columnCount, ids.count - 1) : index
+        default: return false
+        }
+        guard ids.indices.contains(target) else { return true }
+        let page = ids[target]
+        cursor = page
+        if extending, let anchor = selectionAnchor, let from = ids.firstIndex(of: anchor) {
+            selection = Set(ids[min(from, target)...max(from, target)])
+        } else {
+            selection = [page]
+            selectionAnchor = page
+        }
+        return true
     }
 
     @ViewBuilder

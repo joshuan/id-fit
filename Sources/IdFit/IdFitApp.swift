@@ -273,12 +273,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        // Dev convenience: `open IdFit.app --args /path/to/folder`. Handled
-        // once here rather than in a window, which would take it again every
-        // time a new one was opened.
+        // Dev convenience: `open IdFit.app --args /path/to/folder`. It goes
+        // the way a file from Finder does: a path among the arguments keeps
+        // SwiftUI from making its first window, so leaving it pending for
+        // that window left the app with none.
         if let path = CommandLine.arguments.dropFirst().first,
            FileManager.default.fileExists(atPath: path) {
-            OpenDocuments.shared.pendingFolder = URL(fileURLWithPath: path)
+            Task { @MainActor in self.open(URL(fileURLWithPath: path)) }
         }
 
         Task { await UpdateController.shared.checkIfDue() }
