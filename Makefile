@@ -12,8 +12,9 @@ SIGN_IDENTITY ?= -
 CODESIGN_FLAGS ?= --options runtime
 
 XCODEBUILD := xcodebuild -project IdFit.xcodeproj -scheme IdFit -derivedDataPath build
+SWIFT_FORMAT := xcrun swift-format
 
-.PHONY: gen build run test icon package clean
+.PHONY: gen build run test format lint check icon package clean
 
 gen:
 	xcodegen generate
@@ -24,8 +25,23 @@ build: gen
 run: build
 	open build/Build/Products/Debug/IdFit.app
 
+# Naming the destination keeps xcodebuild from weighing up every platform it
+# knows, and going without diagnostics keeps a failing run as quick as a passing
+# one. A warning is an error here, so none is ever left for later.
 test: gen
-	$(XCODEBUILD) test
+	$(XCODEBUILD) -destination "platform=macOS,arch=$(shell uname -m)" \
+		-collect-test-diagnostics never SWIFT_TREAT_WARNINGS_AS_ERRORS=YES test
+
+format:
+	$(SWIFT_FORMAT) format --in-place --recursive --parallel Sources Tests Tools
+
+# Style, and the borders between the layers (see Tools/check-layers.sh).
+lint:
+	$(SWIFT_FORMAT) lint --strict --recursive --parallel Sources Tests Tools
+	Tools/check-layers.sh
+
+# What has to pass before a push. CI runs the same.
+check: lint test
 
 # Regenerates the app icon; only needed when the artwork changes.
 icon:

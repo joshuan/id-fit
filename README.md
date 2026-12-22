@@ -69,11 +69,12 @@ Xcode is required. The Xcode project itself is generated, so there is nothing to
 ```sh
 make build     # generate the project and build Debug
 make run       # build and launch
-make test      # run the unit tests
+make check     # lint and run the unit tests — what CI does
+make format    # let swift-format tidy the sources
 make package   # Release build, ad-hoc signed, into dist/
 ```
 
-Tests run on every push and pull request.
+`make check` runs on every push and pull request, and has to pass before either.
 
 ## Releasing
 

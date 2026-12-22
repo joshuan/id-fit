@@ -25,5 +25,5 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Test
-        run: make test
+      - name: Lint and test
+        run: make check
