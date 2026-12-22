@@ -24,7 +24,7 @@ struct WindowCloseGuard: NSViewRepresentable {
     func updateNSView(_ view: GuardView, context: Context) {
         view.interceptor.shouldClose = shouldClose
         view.onAttach = onAttach
-        view.install()
+        view.interceptor.takeOverCloseButton()
     }
 
     final class GuardView: NSView {
@@ -33,10 +33,10 @@ struct WindowCloseGuard: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            install()
-        }
-
-        func install() {
+            // Told once, as the view arrives, and never from an update: the last
+            // of those comes while the window is being torn down, `window` still
+            // names it then, and a weak reference to a window on its way out is
+            // a crash.
             guard let window else { return }
             onAttach(window)
             interceptor.attach(to: window)
@@ -51,7 +51,12 @@ final class CloseInterceptor: NSObject {
 
     func attach(to window: NSWindow) {
         self.window = window
-        guard let button = window.standardWindowButton(.closeButton), button.target !== self else { return }
+        takeOverCloseButton()
+    }
+
+    /// Done again on every update, in case the button was given back.
+    func takeOverCloseButton() {
+        guard let button = window?.standardWindowButton(.closeButton), button.target !== self else { return }
         button.target = self
         button.action = #selector(closeClicked(_:))
     }
