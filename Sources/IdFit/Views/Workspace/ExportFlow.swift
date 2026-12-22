@@ -14,12 +14,17 @@ extension DocumentStore {
             else { return }
             await exportPDF(to: destination, paper: exportOptions.paper)
         } else {
-            guard
-                let destination = ExportPanel.chooseFolder(
-                    directory: folderURL.deletingLastPathComponent(), summary: exportSummary
-                )
-            else { return }
-            await exportFiles(to: destination)
+            // A folder whose files are to stay is no answer yet: back to the
+            // panel, as when a file is not to be replaced.
+            var directory = folderURL.deletingLastPathComponent()
+            while let destination = ExportPanel.chooseFolder(directory: directory, summary: exportSummary) {
+                let inTheWay = filesInTheWay(ofExportTo: destination)
+                if inTheWay.isEmpty || ExportPanel.confirmReplacing(inTheWay, in: destination) {
+                    await exportFiles(to: destination, replacing: !inTheWay.isEmpty)
+                    return
+                }
+                directory = destination
+            }
         }
     }
 

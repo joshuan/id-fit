@@ -32,7 +32,7 @@ You scanned your passport and ended up with 20 files — some A4, some re-scanne
 
 Two explicit, separate actions can touch files:
 
-- **Export cropped files to a folder** — writes each page as its own file, numbered in page order, into a folder you pick (never the one you are editing).
+- **Export cropped files to a folder** — writes each page as its own file, numbered in page order, into a folder you pick (never the one you are editing). If that folder already has files with the same names, it asks before replacing them.
 - **Apply changes to original files** — rewrites the sources with their crops baked in. Confirmed by a dialog, and untouched copies are kept in `.id-fit-originals/` unless you opt out. Images are re-encoded in their original format; PDFs are cropped through their crop box, so they stay vector and lose no pages. When one scan holds two pages of the document — a cover that is both the front and the back — one file cannot hold both framings, so each of those pages is given a copy of its own beside it (`scan-2.png`), and the document follows them there. Composed pages replace their source in the same format and under the same filename, just like ordinary crops. For PDF sources, only the affected page is replaced by the combined image inside the existing PDF. Extra files are created only for duplicated pages sharing a source. Incomplete compositions are skipped until all regions are drawn.
 
 ## Opening a folder

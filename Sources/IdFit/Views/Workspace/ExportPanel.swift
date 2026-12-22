@@ -31,6 +31,26 @@ enum ExportPanel {
         return panel.runModal() == .OK ? panel.url : nil
     }
 
+    /// Asks what the save panel asks of a single file, for a folderful. Esc
+    /// cancels and Return does nothing: replacing is never an accident.
+    static func confirmReplacing(_ names: [String], in folder: URL) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        let listed = names.prefix(5).map { "“\($0)”" }.joined(separator: ", ")
+        let more = names.count > 5 ? " and \(names.count - 5) more" : ""
+        alert.messageText =
+            names.count == 1
+            ? "\(listed) already exists. Do you want to replace it?"
+            : "\(names.count) files already exist. Do you want to replace them?"
+        alert.informativeText =
+            names.count == 1
+            ? "Replacing it overwrites the file in “\(folder.lastPathComponent)”."
+            : "Replacing them overwrites \(listed)\(more) in “\(folder.lastPathComponent)”."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Replace").hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     private static func summaryView(_ summary: String) -> NSView {
         let label = NSTextField(wrappingLabelWithString: summary)
         label.font = .preferredFont(forTextStyle: .caption1)

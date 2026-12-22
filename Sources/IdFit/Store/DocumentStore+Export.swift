@@ -55,13 +55,24 @@ extension DocumentStore {
         }
     }
 
-    func exportFiles(to destination: URL) async {
+    /// The files an export into this folder would write over, to be asked about
+    /// first.
+    func filesInTheWay(ofExportTo destination: URL) -> [String] {
+        guard let folderURL else { return [] }
+        return FileExporter.filesInTheWay(
+            of: state.remainingPages, folder: folderURL, to: destination,
+            format: exportOptions.format, naming: exportOptions.naming
+        )
+    }
+
+    /// - Parameter replacing: that the user agreed to lose the files in the way.
+    func exportFiles(to destination: URL, replacing: Bool = false) async {
         let pages = state.remainingPages
         let options = exportOptions
         await export(to: destination) { folder in
             let result = try FileExporter.export(
                 pages: pages, folder: folder, to: destination,
-                format: options.format, naming: options.naming
+                format: options.format, naming: options.naming, replacing: replacing
             )
             return FinishedExport(
                 url: destination, exportedPages: result.writtenFiles.count, skippedPages: result.skippedPages

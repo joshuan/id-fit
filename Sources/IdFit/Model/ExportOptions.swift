@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// What the user asked for when exporting.
 struct ExportOptions: Equatable, Sendable {
@@ -49,6 +50,29 @@ struct ExportOptions: Equatable, Sendable {
     var format: Format = .pdf
     var paper: PaperSize = .fitContent
     var naming: Naming = .sequential
+
+    /// The names separate files get, one for every page and never the same one
+    /// twice — a scan used as two pages of the document would otherwise
+    /// overwrite itself. Known before anything is written, so that the files
+    /// they would replace can be asked about.
+    static func fileNames(for pages: [Page], format: Format, naming: Naming) -> [String] {
+        let width = max(String(pages.count).count, 3)
+        var names = FileNames()
+        return pages.enumerated().map { index, page in
+            let file = page.source.file as NSString
+            let base =
+                switch naming {
+                case .sequential:
+                    String(format: "%0\(width)d", index + 1)
+                case .original:
+                    file.deletingPathExtension + (page.source.pdfPage.map { "-p\($0 + 1)" } ?? "")
+                }
+            // Several parts make a picture, whatever they were cut out of.
+            let isPicture = format == .jpeg || page.composition != nil
+            let ext = isPicture ? "jpg" : page.source.pdfPage != nil ? "pdf" : file.pathExtension
+            return names.claim("\(base).\(ext)") { "\($0) (\($1))" }
+        }
+    }
 }
 
 /// The paper an exported PDF is laid out on.

@@ -12,41 +12,43 @@ enum FileExporter {
 
     enum ExportError: LocalizedError {
         case destinationInsideWorkingFolder
+        case filesInTheWay([String])
 
         var errorDescription: String? {
             switch self {
             case .destinationInsideWorkingFolder:
                 "Choose a folder outside the one you are editing, so the exported files are not picked up as new pages."
+            case .filesInTheWay(let names):
+                "The folder already has files with these names: \(names.joined(separator: ", "))."
             }
         }
     }
 
+    /// - Parameter replacing: whether files already in the destination under
+    ///   the names of the export may be written over. That is for the user to
+    ///   say, so without it such an export is refused before it writes anything.
     static func export(
         pages: [Page],
         folder: URL,
         to destination: URL,
         format: ExportOptions.Format = .originalFormat,
-        naming: ExportOptions.Naming = .sequential
+        naming: ExportOptions.Naming = .sequential,
+        replacing: Bool = false
     ) throws -> Result {
         guard !isDescendant(destination, of: folder) else {
             throw ExportError.destinationInsideWorkingFolder
+        }
+        if !replacing {
+            let inTheWay = filesInTheWay(of: pages, folder: folder, to: destination, format: format, naming: naming)
+            guard inTheWay.isEmpty else { throw ExportError.filesInTheWay(inTheWay) }
         }
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
 
         var written: [String] = []
         var skipped: [String] = []
-        var names = NameAllocator(pageCount: pages.count, naming: naming)
-
-        for (index, page) in pages.enumerated() {
+        for (page, name) in zip(pages, ExportOptions.fileNames(for: pages, format: format, naming: naming)) {
             do {
-                let name = try writeFile(
-                    page: page,
-                    index: index,
-                    names: &names,
-                    folder: folder,
-                    destination: destination,
-                    format: format
-                )
+                try write(page, folder: folder, to: destination.appendingPathComponent(name))
                 written.append(name)
             } catch {
                 skipped.append(page.source.displayName)
@@ -56,80 +58,40 @@ enum FileExporter {
         return Result(writtenFiles: written, skippedPages: skipped)
     }
 
+    /// The files an export into this folder would write over. None for a folder
+    /// it is not going to write to at all.
+    static func filesInTheWay(
+        of pages: [Page],
+        folder: URL,
+        to destination: URL,
+        format: ExportOptions.Format,
+        naming: ExportOptions.Naming
+    ) -> [String] {
+        guard !isDescendant(destination, of: folder) else { return [] }
+        let manager = FileManager.default
+        return zip(pages, ExportOptions.fileNames(for: pages, format: format, naming: naming))
+            // A page whose scan is gone is skipped, and replaces nothing.
+            .filter { page, _ in manager.fileExists(atPath: page.source.url(in: folder).path) }
+            .map { _, name in name }
+            .filter { manager.fileExists(atPath: destination.appendingPathComponent($0).path) }
+    }
+
     private enum WriteFailure: Error {
         case unreadableSource
     }
 
-    /// Hands out one file name per page, never the same one twice — a scan
-    /// used as two pages of the document would otherwise overwrite itself.
-    private struct NameAllocator {
-        let width: Int
-        let naming: ExportOptions.Naming
-        private var names = FileNames()
-
-        init(pageCount: Int, naming: ExportOptions.Naming) {
-            self.width = max(String(pageCount).count, 3)
-            self.naming = naming
-        }
-
-        mutating func name(for page: Page, index: Int, extension ext: String) -> String {
-            let base: String
-            switch naming {
-            case .sequential:
-                base = String(format: "%0\(width)d", index + 1)
-            case .original:
-                let stem = (page.source.file as NSString).deletingPathExtension
-                base = page.source.pdfPage.map { "\(stem)-p\($0 + 1)" } ?? stem
-            }
-            return names.claim("\(base).\(ext)") { base, number in "\(base) (\(number))" }
-        }
-    }
-
-    private static func writeFile(
-        page: Page,
-        index: Int,
-        names: inout NameAllocator,
-        folder: URL,
-        destination: URL,
-        format: ExportOptions.Format
-    ) throws -> String {
-        let sourceURL = page.source.url(in: folder)
-
-        if format == .jpeg || page.composition != nil {
-            guard let image = PageRenderer.image(for: page, in: folder) else {
-                throw WriteFailure.unreadableSource
-            }
-            let name = names.name(for: page, index: index, extension: "jpg")
-            try ImageWriter.write(
-                image, to: destination.appendingPathComponent(name),
-                type: .jpeg, inheritingMetadataFrom: sourceURL
-            )
-            return name
-        }
-
+    /// Writes one page, as the kind of file its name says.
+    private static func write(_ page: Page, folder: URL, to destination: URL) throws {
         // Keeping the original format: a PDF page stays a PDF, and stays
         // vector with it.
-        if page.source.pdfPage != nil {
-            let name = names.name(for: page, index: index, extension: "pdf")
-            _ = try PDFExporter.export(
-                pages: [page], folder: folder,
-                to: destination.appendingPathComponent(name),
-                paper: .fitContent
-            )
-            return name
+        if destination.isPDF {
+            _ = try PDFExporter.export(pages: [page], folder: folder, to: destination, paper: .fitContent)
+            return
         }
-
-        let ext = sourceURL.pathExtension
-        guard let type = ImageWriter.contentType(forExtension: ext),
+        guard let type = ImageWriter.contentType(forExtension: destination.pathExtension),
             let image = PageRenderer.image(for: page, in: folder)
         else { throw WriteFailure.unreadableSource }
-
-        let name = names.name(for: page, index: index, extension: ext)
-        try ImageWriter.write(
-            image, to: destination.appendingPathComponent(name),
-            type: type, inheritingMetadataFrom: sourceURL
-        )
-        return name
+        try ImageWriter.write(image, to: destination, type: type, inheritingMetadataFrom: page.source.url(in: folder))
     }
 
     private static func isDescendant(_ candidate: URL, of folder: URL) -> Bool {

@@ -135,6 +135,48 @@ import Testing
         #expect(reopened.state.pages.count == 2)
     }
 
+    /// Separate files go into a folder that may hold others under the same
+    /// names. Nobody has agreed to lose those until they were asked.
+    @Test func separateFilesReplaceNothingWithoutBeingTold() async throws {
+        let folder = try ScanFolder()
+        let elsewhere = try ScanFolder("elsewhere")
+        try folder.addImage("a.png")
+        try folder.addImage("b.png")
+        try Data("not mine to lose".utf8).write(to: elsewhere.file("002.png"))
+        let store = await folder.open()
+        store.exportOptions.format = .originalFormat
+
+        #expect(store.filesInTheWay(ofExportTo: elsewhere.url) == ["002.png"])
+        await store.exportFiles(to: elsewhere.url)
+
+        #expect(store.lastError != nil)
+        #expect(try elsewhere.names == ["002.png"])
+        #expect(try elsewhere.contents(of: "002.png") == Data("not mine to lose".utf8))
+
+        await store.exportFiles(to: elsewhere.url, replacing: true)
+
+        #expect(store.lastError == nil)
+        #expect(try elsewhere.names == ["001.png", "002.png"])
+        #expect(try elsewhere.contents(of: "002.png") != Data("not mine to lose".utf8))
+    }
+
+    /// Nothing is asked about a file that would stay as it is: one that belongs
+    /// to a page being skipped, or one in a folder the export refuses anyway.
+    @Test func onlyFilesReallyReplacedAreAskedAbout() async throws {
+        let folder = try ScanFolder()
+        let elsewhere = try ScanFolder("elsewhere")
+        try folder.addImage("a.png")
+        try folder.addImage("b.png")
+        try elsewhere.addImage("b.png")
+        let store = await folder.open()
+        store.exportOptions.format = .originalFormat
+        store.exportOptions.naming = .original
+        try FileManager.default.removeItem(at: folder.file("b.png"))
+
+        #expect(store.filesInTheWay(ofExportTo: elsewhere.url).isEmpty)
+        #expect(store.filesInTheWay(ofExportTo: folder.url).isEmpty)
+    }
+
     // MARK: - Marks
 
     @Test(arguments: ["parts", "reset"])
