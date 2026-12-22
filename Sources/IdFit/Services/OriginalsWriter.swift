@@ -25,9 +25,11 @@ enum OriginalsWriter {
 
         var run = Run(folder: folder)
         if makeBackup, plan.altersOriginals {
-            let url = folder.appendingPathComponent(backupFolderName, isDirectory: true)
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-            run.result.backupFolder = url
+            let backup = try OriginalsBackup(
+                in: folder.appendingPathComponent(backupFolderName, isDirectory: true)
+            )
+            run.backup = backup
+            run.result.backupFolder = backup.folder
         }
 
         let combined = run.combine(plan.merges)
@@ -60,6 +62,8 @@ enum OriginalsWriter {
     private struct Run {
         let folder: URL
         var result = ApplyResult()
+        /// Where untouched copies go, when they are wanted.
+        var backup: OriginalsBackup?
         /// Files whose copy could not be written. They must not be rewritten
         /// either, or the framing that copy was meant to keep goes with them.
         private var blocked: Set<String> = []
@@ -162,13 +166,14 @@ enum OriginalsWriter {
             guard FileManager.default.fileExists(atPath: url.path) else {
                 throw CocoaError(.fileNoSuchFile)
             }
-            try backUp(url)
-            if url.isPDF { return try PDFPageRewriter.apply(pages, toFileAt: url, in: folder) }
-            // An image file backs exactly one page; every other page on it was
-            // given a copy.
-            guard let page = pages.first else { return [] }
-            try writeImage(page, to: url)
-            return [page]
+            return try keepingOriginal(of: url) {
+                if url.isPDF { return try PDFPageRewriter.apply(pages, toFileAt: url, in: folder) }
+                // An image file backs exactly one page; every other page on it
+                // was given a copy.
+                guard let page = pages.first else { return [] }
+                try writeImage(page, to: url)
+                return [page]
+            }
         }
 
         private func writeImage(_ page: Page, to destination: URL) throws {
@@ -179,13 +184,15 @@ enum OriginalsWriter {
             try ImageWriter.write(image, to: destination, type: type, inheritingMetadataFrom: source)
         }
 
-        /// Keeps an untouched copy of a file about to change. The earliest copy
-        /// stays: it is the true original.
-        private func backUp(_ url: URL) throws {
-            guard let backupFolder = result.backupFolder else { return }
-            let backup = backupFolder.appendingPathComponent(url.lastPathComponent)
-            guard !FileManager.default.fileExists(atPath: backup.path) else { return }
-            try FileManager.default.copyItem(at: url, to: backup)
+        /// Changes a file with its original kept first, where copies are
+        /// wanted. Every change to a scan goes through here.
+        private func keepingOriginal<Outcome>(
+            of url: URL, _ change: () throws -> Outcome
+        ) throws -> Outcome {
+            let copy = try backup?.keep(url)
+            let outcome = try change()
+            if let copy { backup?.noteWritten(url, keptAs: copy) }
+            return outcome
         }
 
         // MARK: Deleting
@@ -213,8 +220,9 @@ enum OriginalsWriter {
             guard indexes.count < pageCount else { return trash(file, with: pages) }
             do {
                 if !indexes.isEmpty {
-                    try backUp(url)
-                    try PDFPageRewriter.cut(indexes, from: document, at: url)
+                    try keepingOriginal(of: url) {
+                        try PDFPageRewriter.cut(indexes, from: document, at: url)
+                    }
                 }
             } catch {
                 result.failures.append(file)

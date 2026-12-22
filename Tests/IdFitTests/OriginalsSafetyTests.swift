@@ -177,6 +177,67 @@ import Testing
         #expect(store.filesInTheWay(ofExportTo: folder.url).isEmpty)
     }
 
+    // MARK: - Backups
+
+    private func backups(in folder: ScanFolder) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(
+            atPath: folder.file(OriginalsWriter.backupFolderName).path
+        ).filter { $0 != "index.json" }.sorted()
+    }
+
+    /// Another scan saved under a name that was used before is an original as
+    /// much as the first one was.
+    @Test(arguments: ["scan.png", "scan.pdf"])
+    func aNewScanUnderAnOldNameGetsABackupOfItsOwn(_ name: String) async throws {
+        let folder = try ScanFolder()
+        func add(_ size: Int) throws {
+            if name.hasSuffix("pdf") {
+                try folder.addPDF(name, pages: size)
+            } else {
+                try folder.addImage(name, width: 100 * size)
+            }
+        }
+        let second = name.replacingOccurrences(of: ".", with: " (2).")
+        let kept = "\(OriginalsWriter.backupFolderName)/"
+
+        try add(2)
+        let first = try folder.contents(of: name)
+        var store = await folder.open()
+        store.setCrop(half, forPageID: store.state.pages[0].id)
+        await store.applyToOriginals(makeBackup: true)
+
+        try add(3)
+        let other = try folder.contents(of: name)
+        store = await folder.open()
+        store.setCrop(half, forPageID: store.state.pages[0].id)
+        await store.applyToOriginals(makeBackup: true)
+
+        #expect(try backups(in: folder) == [second, name].sorted())
+        #expect(try folder.contents(of: kept + name) == first)
+        #expect(try folder.contents(of: kept + second) == other)
+    }
+
+    /// What an apply wrote is no original. Neither is the original again, once
+    /// it was put back from its copy.
+    @Test func theAppsOwnWorkIsNotBackedUp() async throws {
+        let folder = try ScanFolder()
+        try folder.addImage("scan.png")
+        let original = try folder.contents(of: "scan.png")
+        let store = await folder.open()
+        let id = store.state.pages[0].id
+
+        for _ in 0..<3 {
+            store.setCrop(half, forPageID: id)
+            await store.applyToOriginals(makeBackup: true)
+        }
+        try original.write(to: folder.file("scan.png"))
+        store.setCrop(half, forPageID: id)
+        await store.applyToOriginals(makeBackup: true)
+
+        #expect(try backups(in: folder) == ["scan.png"])
+        #expect(try folder.contents(of: "\(OriginalsWriter.backupFolderName)/scan.png") == original)
+    }
+
     // MARK: - Marks
 
     @Test(arguments: ["parts", "reset"])
