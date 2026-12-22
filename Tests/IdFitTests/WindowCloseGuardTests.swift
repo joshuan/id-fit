@@ -37,8 +37,27 @@ import Testing
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: Host(model: model))
         window.orderFrontRegardless()
-        try await Task.sleep(for: .milliseconds(20))
+        try await wait { model.attached > 0 }
         return window
+    }
+
+    /// SwiftUI draws when it gets round to it, which on a loaded machine is
+    /// not soon.
+    private func wait(until isDone: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !isDone() {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    /// Asks to close until the guard answers as the view was last drawn. An
+    /// answer from an earlier drawing is not counted.
+    private func waitForTheLatestAnswer(_ model: Model, of window: NSWindow) async throws {
+        try await wait {
+            CloseInterceptor.requestClose(window)
+            return model.asked > 0
+        }
     }
 
     /// The app crashed on closing a window: SwiftUI updates the view once more
@@ -50,7 +69,7 @@ import Testing
         defer { window.close() }
         #expect(model.attached == 1)
         model.title = "two"
-        try await Task.sleep(for: .milliseconds(20))
+        try await waitForTheLatestAnswer(model, of: window)
         #expect(model.attached == 1)
     }
 
@@ -58,9 +77,7 @@ import Testing
         let model = Model()
         let window = try await open(model)
         model.title = "two"
-        try await Task.sleep(for: .milliseconds(20))
-
-        CloseInterceptor.requestClose(window)
+        try await waitForTheLatestAnswer(model, of: window)
         #expect(model.asked == 1)
         #expect(window.isVisible)
 
