@@ -10,21 +10,25 @@ import Testing
         DocumentQuad(CropRect(x: 0.08, y: 0.08, width: 0.34, height: 0.34)),
         DocumentQuad(CropRect(x: 0.58, y: 0.08, width: 0.34, height: 0.34)),
         DocumentQuad(CropRect(x: 0.08, y: 0.58, width: 0.34, height: 0.34)),
-        DocumentQuad(CropRect(x: 0.58, y: 0.58, width: 0.34, height: 0.34))
+        DocumentQuad(CropRect(x: 0.58, y: 0.58, width: 0.34, height: 0.34)),
     ]
     private static let colors: [[CGFloat]] = [[1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1], [1, 1, 0, 1]]
 
     private static func scan(count: Int) -> CGImage {
-        let context = CGContext(data: nil, width: 1000, height: 1000, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let context = CGContext(
+            data: nil, width: 1000, height: 1000, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.setFillColor(CGColor(gray: 0.9, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 1000, height: 1000))
         for index in 0..<count {
             let crop = regions[index].boundingCrop
-            context.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: colors[index])!)
-            context.fill(CGRect(x: crop.x * 1000, y: (1 - crop.y - crop.height) * 1000,
-                                width: crop.width * 1000, height: crop.height * 1000))
+            context.setFillColor(
+                CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: colors[index])!)
+            context.fill(
+                CGRect(
+                    x: crop.x * 1000, y: (1 - crop.y - crop.height) * 1000,
+                    width: crop.width * 1000, height: crop.height * 1000))
         }
         return context.makeImage()!
     }
@@ -32,10 +36,11 @@ import Testing
     private func pixel(_ image: CGImage, x: Int, y: Int) -> [Int] {
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
         bytes.withUnsafeMutableBytes {
-            let context = CGContext(data: $0.baseAddress, width: image.width, height: image.height,
-                                    bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let context = CGContext(
+                data: $0.baseAddress, width: image.width, height: image.height,
+                bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
         let offset = (y * image.width + x) * 4
@@ -63,8 +68,10 @@ import Testing
             if slot < count - 1 {
                 let gapStart = margin + slot * (side + gap) + side
                 for offset in 0..<2 {
-                    #expect(pixel(image, x: vertical ? short / 2 : gapStart + offset,
-                                  y: vertical ? gapStart + offset : short / 2) == [255, 255, 255])
+                    #expect(
+                        pixel(
+                            image, x: vertical ? short / 2 : gapStart + offset,
+                            y: vertical ? gapStart + offset : short / 2) == [255, 255, 255])
                 }
             }
         }
@@ -90,22 +97,25 @@ import Testing
 
     @Test func detectionNeverOffersMoreThanFourParts() {
         let candidates = (0..<6).map { index in
-            DocumentQuad(CropRect(x: 0.05 + Double(index % 3) * 0.32,
-                                  y: 0.05 + Double(index / 3) * 0.48, width: 0.24, height: 0.35))
+            DocumentQuad(
+                CropRect(
+                    x: 0.05 + Double(index % 3) * 0.32,
+                    y: 0.05 + Double(index / 3) * 0.48, width: 0.24, height: 0.35))
         }
         #expect(DocumentEdgeDetector.separateRegions(from: candidates).count == 4)
     }
 
     @Test func oldTwoPartDocumentsLoadAndNewCountsRoundTrip() throws {
         let old = """
-        {"regions":[],"layout":"horizontal"}
-        """
+            {"regions":[],"layout":"horizontal"}
+            """
         let legacy = try JSONDecoder().decode(PartComposition.self, from: Data(old.utf8))
         #expect(legacy.partCount == 2)
         #expect(legacy.layout == .horizontal)
         for count in 2...4 {
             let composition = PartComposition(regions: Array(Self.regions.prefix(count)), partCount: count)
-            #expect(try JSONDecoder().decode(PartComposition.self, from: JSONEncoder().encode(composition)) == composition)
+            #expect(
+                try JSONDecoder().decode(PartComposition.self, from: JSONEncoder().encode(composition)) == composition)
             var partial = composition
             partial.regions.removeLast()
             #expect(!partial.isComplete)
@@ -117,7 +127,7 @@ import Testing
         var composition = PartComposition(regions: Self.regions, partCount: 4)
         var ordering = PartOrdering()
         ordering.begin()
-        ordering.begin() // Key repeat must not start a second press.
+        ordering.begin()  // Key repeat must not start a second press.
         if ordering.end() { composition.cycleOrder() }
         #expect(composition.regions == [Self.regions[1], Self.regions[2], Self.regions[3], Self.regions[0]])
         ordering.begin()
@@ -135,7 +145,7 @@ import Testing
         let outside = ordering.select(part: nil, count: 4)
         #expect(outside == nil)
         let cycleAfterOutsideClick = ordering.end()
-        #expect(!cycleAfterOutsideClick) // Clicking outside a part does not cycle.
+        #expect(!cycleAfterOutsideClick)  // Clicking outside a part does not cycle.
     }
 
     @MainActor
@@ -143,8 +153,9 @@ import Testing
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("id-fit-multipart-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        try ImageWriter.write(Self.scan(count: 4), to: folder.appendingPathComponent("scan.png"),
-                              type: .png, inheritingMetadataFrom: nil)
+        try ImageWriter.write(
+            Self.scan(count: 4), to: folder.appendingPathComponent("scan.png"),
+            type: .png, inheritingMetadataFrom: nil)
         let store = DocumentStore()
         await store.openFolder(folder)
         let id = store.state.pages[0].id
@@ -216,8 +227,9 @@ import Testing
             #expect(zip(actual, color).allSatisfy { abs($0 - $1) < 15 })
         }
         #expect(try Data(contentsOf: folder.appendingPathComponent(".id-fit-originals/\(name)")) == original)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path)
-            .filter { !$0.hasPrefix(".") && !$0.hasSuffix(".idfit") } == [name])
+        #expect(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .filter { !$0.hasPrefix(".") && !$0.hasSuffix(".idfit") } == [name])
         let reopened = DocumentStore()
         await reopened.openFolder(folder)
         #expect(reopened.state.pages == store.state.pages)
@@ -269,8 +281,9 @@ import Testing
         let file = folder.appendingPathComponent("scan.png")
         try ImageWriter.write(Self.scan(count: 4), to: file, type: .png, inheritingMetadataFrom: nil)
         let original = try Data(contentsOf: file)
-        let page = Page(source: SourceRef(file: "scan.png"),
-                        composition: PartComposition(regions: Array(Self.regions.prefix(3)), partCount: 4))
+        let page = Page(
+            source: SourceRef(file: "scan.png"),
+            composition: PartComposition(regions: Array(Self.regions.prefix(3)), partCount: 4))
         let result = try OriginalsWriter.apply(pages: [page], folder: folder, makeBackup: true)
         #expect(result.changedFiles.isEmpty && result.createdFiles.isEmpty && result.appliedPageIDs.isEmpty)
         #expect(try Data(contentsOf: file) == original)
@@ -278,18 +291,23 @@ import Testing
     }
 
     @Test(arguments: PartComposition.Layout.allCases, [0, 90])
-    func applyingAPDFCompositionReplacesOnlyItsPageAtTheCorrectScale(layout: PartComposition.Layout, rotation: Int) throws {
+    func applyingAPDFCompositionReplacesOnlyItsPageAtTheCorrectScale(layout: PartComposition.Layout, rotation: Int)
+        throws
+    {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("scan.pdf")
         try writePDF(to: file)
         let original = try Data(contentsOf: file)
         let source = SourceRef(file: "scan.pdf", pdfPage: 1)
-        let page = Page(source: source, rotation: rotation,
-                        composition: PartComposition(regions: Self.regions, layout: layout, partCount: 4))
+        let page = Page(
+            source: source, rotation: rotation,
+            composition: PartComposition(regions: Self.regions, layout: layout, partCount: 4))
         let expected = try #require(PageRenderer.image(for: page, in: folder))
-        let sourceImage = try #require(ThumbnailProvider.shared.renderedImage(for: source, in: folder,
-                                                                              maxPixel: PageRenderer.pdfRasterSize))
+        let sourceImage = try #require(
+            ThumbnailProvider.shared.renderedImage(
+                for: source, in: folder,
+                maxPixel: PageRenderer.pdfRasterSize))
         let result = try OriginalsWriter.apply(pages: [page], folder: folder, makeBackup: true)
         #expect(result.failures.isEmpty)
         #expect(result.changedFiles == ["scan.pdf"])
@@ -319,13 +337,15 @@ import Testing
         let file = folder.appendingPathComponent("scan.pdf")
         try writePDF(to: file)
         let original = try Data(contentsOf: file)
-        let first = Page(source: SourceRef(file: "scan.pdf", pdfPage: 1),
-                         composition: PartComposition(regions: Self.regions, partCount: 4))
+        let first = Page(
+            source: SourceRef(file: "scan.pdf", pdfPage: 1),
+            composition: PartComposition(regions: Self.regions, partCount: 4))
         var second = first
         second.id = UUID()
         second.composition?.cycleOrder()
-        let result = try OriginalsWriter.apply(pages: [first, second], folder: folder,
-                                               makeBackup: false, pageIDs: [second.id])
+        let result = try OriginalsWriter.apply(
+            pages: [first, second], folder: folder,
+            makeBackup: false, pageIDs: [second.id])
         #expect(result.failures.isEmpty)
         #expect(result.changedFiles.isEmpty)
         #expect(result.createdFiles == ["scan-2.pdf"])
@@ -333,8 +353,10 @@ import Testing
         #expect(try Data(contentsOf: file) == original)
         let copy = try #require(PDFDocument(url: folder.appendingPathComponent("scan-2.pdf")))
         #expect(copy.pageCount == 1)
-        let image = try #require(ThumbnailProvider.shared.renderedImage(for: SourceRef(file: "scan-2.pdf", pdfPage: 0),
-                                                                       in: folder, maxPixel: 1000))
+        let image = try #require(
+            ThumbnailProvider.shared.renderedImage(
+                for: SourceRef(file: "scan-2.pdf", pdfPage: 0),
+                in: folder, maxPixel: 1000))
         let firstColor = pixel(image, x: image.width / 2, y: image.height / 8)
         #expect(firstColor[1] > 240 && firstColor[0] < 15 && firstColor[2] < 15)
     }

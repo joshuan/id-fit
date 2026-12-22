@@ -33,11 +33,13 @@ struct PartComposition: Codable, Equatable, Hashable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let count = try values.decodeIfPresent(Int.self, forKey: .partCount) ?? 2
         guard Self.supportedCounts.contains(count) else {
-            throw DecodingError.dataCorruptedError(forKey: .partCount, in: values,
-                                                   debugDescription: "Expected 2 to 4 parts")
+            throw DecodingError.dataCorruptedError(
+                forKey: .partCount, in: values,
+                debugDescription: "Expected 2 to 4 parts")
         }
-        self.init(regions: try values.decode([DocumentQuad].self, forKey: .regions),
-                  layout: try values.decode(Layout.self, forKey: .layout), partCount: count)
+        self.init(
+            regions: try values.decode([DocumentQuad].self, forKey: .regions),
+            layout: try values.decode(Layout.self, forKey: .layout), partCount: count)
     }
 
     var isComplete: Bool { regions.count == partCount }

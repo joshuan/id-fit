@@ -84,7 +84,8 @@ enum UpdateInstaller {
         let manager = FileManager.default
         let parent = bundle.deletingLastPathComponent()
         guard manager.isWritableFile(atPath: bundle.path),
-              manager.isWritableFile(atPath: parent.path) else {
+            manager.isWritableFile(atPath: parent.path)
+        else {
             throw Failure.notWritable(parent.path)
         }
     }
@@ -98,9 +99,10 @@ enum UpdateInstaller {
     }
 
     private static func app(in folder: URL) throws -> URL {
-        let entries = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil
-        )) ?? []
+        let entries =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil
+            )) ?? []
         guard let app = entries.first(where: { $0.pathExtension == "app" }) else {
             throw Failure.unreadableBundle
         }
@@ -117,9 +119,10 @@ enum UpdateInstaller {
     ) throws {
         let plist = app.appendingPathComponent("Contents/Info.plist")
         guard let data = try? Data(contentsOf: plist),
-              let info = try? PropertyListSerialization.propertyList(
-                  from: data, format: nil
-              ) as? [String: Any] else {
+            let info = try? PropertyListSerialization.propertyList(
+                from: data, format: nil
+            ) as? [String: Any]
+        else {
             throw Failure.unreadableBundle
         }
         let found = info["CFBundleIdentifier"] as? String ?? ""

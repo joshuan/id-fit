@@ -47,8 +47,10 @@ import UniformTypeIdentifiers
         let lineHeight = rect.height * 0.03
         for index in 0..<7 {
             let y = rect.maxY - rect.height * 0.15 - CGFloat(index) * rect.height * 0.09
-            context.fill(CGRect(x: rect.minX + rect.width * 0.1, y: y,
-                                width: rect.width * 0.8, height: lineHeight))
+            context.fill(
+                CGRect(
+                    x: rect.minX + rect.width * 0.1, y: y,
+                    width: rect.width * 0.8, height: lineHeight))
         }
         context.restoreGState()
         return context.makeImage()!
@@ -131,10 +133,12 @@ import UniformTypeIdentifiers
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         // One tall document, one wide one.
-        writePNG(Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
-                 to: folder.appendingPathComponent("a.png"))
-        writePNG(Self.scanImage(document: CGRect(x: 0.1, y: 0.32, width: 0.8, height: 0.35)),
-                 to: folder.appendingPathComponent("b.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
+            to: folder.appendingPathComponent("a.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.1, y: 0.32, width: 0.8, height: 0.35)),
+            to: folder.appendingPathComponent("b.png"))
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -169,10 +173,12 @@ import UniformTypeIdentifiers
     @Test func detectionIntoADocumentWithAFormatRefitsToIt() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
-                 to: folder.appendingPathComponent("a.png"))
-        writePNG(Self.scanImage(document: CGRect(x: 0.1, y: 0.32, width: 0.8, height: 0.35)),
-                 to: folder.appendingPathComponent("b.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
+            to: folder.appendingPathComponent("a.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.1, y: 0.32, width: 0.8, height: 0.35)),
+            to: folder.appendingPathComponent("b.png"))
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -226,9 +232,10 @@ import UniformTypeIdentifiers
         // And the turned rectangle it stands for is inside the scan.
         let size = try #require(store.sourceSizes[page.source])
         let quad = TiltGeometry.derivedQuad(crop: crop, tilt: page.tilt, sourceSize: size)
-        #expect(quad.corners.allSatisfy {
-            $0.x >= -1e-6 && $0.x <= 1 + 1e-6 && $0.y >= -1e-6 && $0.y <= 1 + 1e-6
-        })
+        #expect(
+            quad.corners.allSatisfy {
+                $0.x >= -1e-6 && $0.x <= 1 + 1e-6 && $0.y >= -1e-6 && $0.y <= 1 + 1e-6
+            })
     }
 
     /// The angle is proposed on top of the document's format, not instead of
@@ -264,8 +271,9 @@ import UniformTypeIdentifiers
     @Test func detectionDoesNotOverruleACropTheUserMade() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
-                 to: folder.appendingPathComponent("a.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
+            to: folder.appendingPathComponent("a.png"))
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -296,8 +304,9 @@ import UniformTypeIdentifiers
     @Test func choosingNoCropIsNotUndoneOnReopen() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
-                 to: folder.appendingPathComponent("a.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
+            to: folder.appendingPathComponent("a.png"))
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -320,16 +329,18 @@ import UniformTypeIdentifiers
     @Test func aScanAddedLaterWaitsForExplicitDetection() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
-                 to: folder.appendingPathComponent("a.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.2, y: 0.15, width: 0.6, height: 0.7)),
+            to: folder.appendingPathComponent("a.png"))
 
         let store = DocumentStore()
         await store.openFolder(folder)
         await store.redetectEdgesOnAllPages()
         store.saveDocument()
 
-        writePNG(Self.scanImage(document: CGRect(x: 0.3, y: 0.25, width: 0.4, height: 0.5)),
-                 to: folder.appendingPathComponent("b.png"))
+        writePNG(
+            Self.scanImage(document: CGRect(x: 0.3, y: 0.25, width: 0.4, height: 0.5)),
+            to: folder.appendingPathComponent("b.png"))
 
         let reopened = DocumentStore()
         await reopened.openFolder(folder)
@@ -412,8 +423,8 @@ import UniformTypeIdentifiers
 
     @Test func oldStateFilesWithoutTheFlagStillLoad() throws {
         let json = """
-        {"pages": [{"source": {"file": "a.jpg"}}]}
-        """
+            {"pages": [{"source": {"file": "a.jpg"}}]}
+            """
         let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
         #expect(state.pages[0].autoDetected == false)
     }

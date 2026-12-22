@@ -269,7 +269,8 @@ extension Page {
     /// have to invent one anyway.
     private mutating func fitToTilt(sourceSize: CGSize?) {
         guard tilt != 0, let sourceSize else { return }
-        crop = crop.map { TiltGeometry.fitted($0, tilt: tilt, sourceSize: sourceSize) }
+        crop =
+            crop.map { TiltGeometry.fitted($0, tilt: tilt, sourceSize: sourceSize) }
             ?? autoFrame(sourceSize: sourceSize)
     }
 

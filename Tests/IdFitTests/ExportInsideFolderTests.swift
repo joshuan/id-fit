@@ -122,8 +122,8 @@ import UniformTypeIdentifiers
 
     @Test func olderStateFilesWithoutTheFieldStillLoad() throws {
         let json = """
-        {"pages": [{"source": {"file": "a.jpg"}}], "version": 1}
-        """
+            {"pages": [{"source": {"file": "a.jpg"}}], "version": 1}
+            """
         let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
         #expect(state.exportedFiles.isEmpty)
         #expect(state.pages.count == 1)

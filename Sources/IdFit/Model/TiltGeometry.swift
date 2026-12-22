@@ -227,8 +227,8 @@ enum TiltGeometry {
         func consider(_ width: Double, _ height: Double) {
             let slack = 1 + 1e-9
             guard width > 0, height > 0,
-                  width * cosine + height * sine <= source.width * slack,
-                  width * sine + height * cosine <= source.height * slack
+                width * cosine + height * sine <= source.width * slack,
+                width * sine + height * cosine <= source.height * slack
             else { return }
             if width * height > best.width * best.height {
                 best = CGSize(width: width, height: height)

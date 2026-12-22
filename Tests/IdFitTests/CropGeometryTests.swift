@@ -28,7 +28,9 @@ import Testing
     }
 
     @Test func centeredCropStaysInsideSource() {
-        for size in [CGSize(width: 100, height: 4000), CGSize(width: 4000, height: 100), CGSize(width: 800, height: 800)] {
+        for size in [
+            CGSize(width: 100, height: 4000), CGSize(width: 4000, height: 100), CGSize(width: 800, height: 800),
+        ] {
             let crop = CropGeometry.centeredCrop(outputRatio: a4, sourceSize: size)
             #expect(crop.x >= -0.0001)
             #expect(crop.y >= -0.0001)

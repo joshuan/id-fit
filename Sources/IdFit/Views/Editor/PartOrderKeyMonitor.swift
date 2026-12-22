@@ -34,9 +34,11 @@ struct PartOrderKeyMonitor: NSViewRepresentable {
             super.viewDidMoveToWindow()
             stop()
             guard let window else { return }
-            NotificationCenter.default.addObserver(self, selector: #selector(lostFocus),
-                                                   name: NSWindow.didResignKeyNotification, object: window)
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(lostFocus),
+                name: NSWindow.didResignKeyNotification, object: window)
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) {
+                [weak self] event in
                 guard let self else { return event }
                 return self.handle(event)
             }

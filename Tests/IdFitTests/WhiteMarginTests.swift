@@ -12,9 +12,10 @@ import Testing
 
     /// 400×600 black: narrower than A4 would be at that height (424×600).
     private static func narrowScan() -> CGImage {
-        let context = CGContext(data: nil, width: 400, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let context = CGContext(
+            data: nil, width: 400, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.setFillColor(CGColor(gray: 0, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 400, height: 600))
         return context.makeImage()!
@@ -23,10 +24,11 @@ import Testing
     private func pixel(_ image: CGImage, x: Int, y: Int) -> Int {
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
         bytes.withUnsafeMutableBytes {
-            let context = CGContext(data: $0.baseAddress, width: image.width, height: image.height,
-                                    bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let context = CGContext(
+                data: $0.baseAddress, width: image.width, height: image.height,
+                bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
         return Int(bytes[(y * image.width + x) * 4])
@@ -57,13 +59,15 @@ import Testing
         let size = CGSize(width: 400, height: 600)
         let crop = CropGeometry.centeredCrop(outputRatio: a4.ratio, sourceSize: size)
         let past = CGPoint(x: -60, y: 640)
-        let clamped = CropGeometry.resized(crop, corner: .bottomLeft, toPixelPoint: past,
-                                           outputRatio: a4.ratio, sourceSize: size)
+        let clamped = CropGeometry.resized(
+            crop, corner: .bottomLeft, toPixelPoint: past,
+            outputRatio: a4.ratio, sourceSize: size)
         #expect(!clamped.extendsBeyondScan)
 
-        let free = CropGeometry.resized(crop, corner: .bottomLeft, toPixelPoint: past,
-                                        outputRatio: a4.ratio, sourceSize: size,
-                                        within: CropGeometry.marginArea(sourceSize: size))
+        let free = CropGeometry.resized(
+            crop, corner: .bottomLeft, toPixelPoint: past,
+            outputRatio: a4.ratio, sourceSize: size,
+            within: CropGeometry.marginArea(sourceSize: size))
         #expect(free.extendsBeyondScan)
         #expect(free.x < 0)
         #expect(abs(CropGeometry.exportedRatio(free, sourceSize: size) - a4.ratio) < 0.0001)

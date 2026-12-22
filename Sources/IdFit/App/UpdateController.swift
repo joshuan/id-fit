@@ -108,7 +108,8 @@ final class UpdateController {
             try await UpdateInstaller.install(release)
             NSApp.terminate(nil)
         } catch {
-            UpdatePrompt.report("""
+            UpdatePrompt.report(
+                """
                 Could not install the update: \(error.localizedDescription)
 
                 ID Fit \(UpdateChecker.runningVersion) is still installed and \

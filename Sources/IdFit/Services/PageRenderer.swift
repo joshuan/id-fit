@@ -35,8 +35,8 @@ enum PageRenderer {
 
         if url.isPDF, !page.isWarped {
             guard let document = CGPDFDocument(url as CFURL),
-                  let pdfPage = document.page(at: (page.source.pdfPage ?? 0) + 1),
-                  let displayed = SourceGeometry.shared.size(for: page.source, in: folder)
+                let pdfPage = document.page(at: (page.source.pdfPage ?? 0) + 1),
+                let displayed = SourceGeometry.shared.size(for: page.source, in: folder)
             else { return nil }
             return .pdfPage(
                 pdfPage, displayedSize: displayed, crop: page.crop ?? .whole, rotation: page.rotation
@@ -52,7 +52,8 @@ enum PageRenderer {
     static func image(for page: Page, in folder: URL) -> CGImage? {
         let url = page.source.url(in: folder)
         guard FileManager.default.fileExists(atPath: url.path),
-              let source = sourcePixels(for: page, at: url, in: folder) else { return nil }
+            let source = sourcePixels(for: page, at: url, in: folder)
+        else { return nil }
         return render(source, for: page)
     }
 
@@ -78,9 +79,11 @@ enum PageRenderer {
         }
         let size = CGSize(width: source.width, height: source.height)
         if let quad = page.quad {
-            guard let aspect = straighteningAspect(quad: quad, outputRatio: page.outputRatio,
-                                                  rotation: page.rotation, sourceSize: size),
-                  let corrected = PerspectiveCorrector.straighten(source, quad: quad, targetAspect: aspect)
+            guard
+                let aspect = straighteningAspect(
+                    quad: quad, outputRatio: page.outputRatio,
+                    rotation: page.rotation, sourceSize: size),
+                let corrected = PerspectiveCorrector.straighten(source, quad: quad, targetAspect: aspect)
             else { return nil }
             return rotate(corrected, by: page.rotation)
         }
@@ -90,10 +93,12 @@ enum PageRenderer {
                 tilt: page.tilt, sourceSize: size
             )
             let aspect = CropGeometry.exportedRatio(crop, sourceSize: size)
-            guard aspect > 0, let corrected = PerspectiveCorrector.straighten(
-                source, quad: TiltGeometry.derivedQuad(crop: crop, tilt: page.tilt, sourceSize: size),
-                targetAspect: aspect
-            ) else { return nil }
+            guard aspect > 0,
+                let corrected = PerspectiveCorrector.straighten(
+                    source, quad: TiltGeometry.derivedQuad(crop: crop, tilt: page.tilt, sourceSize: size),
+                    targetAspect: aspect
+                )
+            else { return nil }
             return rotate(corrected, by: page.rotation)
         }
         return rotate(crop(source, to: page.crop), by: page.rotation)
@@ -110,9 +115,9 @@ enum PageRenderer {
     /// which the user drew on an upright preview — line up.
     static func fullResolutionImage(at url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
         else { return nil }
 
         let options: [CFString: Any] = [
@@ -130,7 +135,8 @@ enum PageRenderer {
         if crop.extendsBeyondScan { return padded(image, to: rect) ?? image }
         let clamped = rect.intersection(CGRect(origin: .zero, size: size))
         guard clamped.width >= 1, clamped.height >= 1,
-              let cropped = image.cropping(to: clamped) else { return image }
+            let cropped = image.cropping(to: clamped)
+        else { return image }
         return cropped
     }
 
@@ -138,20 +144,24 @@ enum PageRenderer {
     /// it: the margin a trimmed scan needs to make up its format.
     private static func padded(_ image: CGImage, to rect: CGRect) -> CGImage? {
         let width = Int(rect.width), height = Int(rect.height)
-        guard width >= 1, height >= 1, let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: sRGB,
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return nil }
+        guard width >= 1, height >= 1,
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: sRGB,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )
+        else { return nil }
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         // CoreGraphics measures y from the bottom; the crop from the top.
-        context.draw(image, in: CGRect(
-            x: -rect.minX,
-            y: rect.maxY - CGFloat(image.height),
-            width: CGFloat(image.width),
-            height: CGFloat(image.height)
-        ))
+        context.draw(
+            image,
+            in: CGRect(
+                x: -rect.minX,
+                y: rect.maxY - CGFloat(image.height),
+                width: CGFloat(image.width),
+                height: CGFloat(image.height)
+            ))
         return context.makeImage()
     }
 
@@ -163,15 +173,17 @@ enum PageRenderer {
         let height = CGFloat(image.height)
         let size = CGSize(width: width, height: height).turned(by: normalized)
 
-        guard let context = CGContext(
-            data: nil,
-            width: Int(size.width),
-            height: Int(size.height),
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: workingSpace(for: image),
-            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-        ) else { return image }
+        guard
+            let context = CGContext(
+                data: nil,
+                width: Int(size.width),
+                height: Int(size.height),
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: workingSpace(for: image),
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+            )
+        else { return image }
 
         context.translateBy(x: size.width / 2, y: size.height / 2)
         context.rotate(by: -CGFloat(normalized) * .pi / 180)

@@ -28,12 +28,13 @@ import Testing
         )
 
         let refs = FolderScanner.discoverSources(in: folder)
-        #expect(refs == [
-            SourceRef(file: "a.jpg"),
-            SourceRef(file: "b.PNG"),
-            SourceRef(file: "c.tiff"),
-            SourceRef(file: "d.heic"),
-        ])
+        #expect(
+            refs == [
+                SourceRef(file: "a.jpg"),
+                SourceRef(file: "b.PNG"),
+                SourceRef(file: "c.tiff"),
+                SourceRef(file: "d.heic"),
+            ])
     }
 
     @Test func usesFinderLikeNumericOrdering() throws {
@@ -60,11 +61,12 @@ import Testing
         try touch("cover.jpg", in: folder)
 
         let refs = FolderScanner.discoverSources(in: folder)
-        #expect(refs == [
-            SourceRef(file: "bundle.pdf", pdfPage: 0),
-            SourceRef(file: "bundle.pdf", pdfPage: 1),
-            SourceRef(file: "bundle.pdf", pdfPage: 2),
-            SourceRef(file: "cover.jpg"),
-        ])
+        #expect(
+            refs == [
+                SourceRef(file: "bundle.pdf", pdfPage: 0),
+                SourceRef(file: "bundle.pdf", pdfPage: 1),
+                SourceRef(file: "bundle.pdf", pdfPage: 2),
+                SourceRef(file: "cover.jpg"),
+            ])
     }
 }

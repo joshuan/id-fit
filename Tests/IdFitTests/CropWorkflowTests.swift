@@ -47,8 +47,8 @@ import UniformTypeIdentifiers
     }
 
     private let mixedSizes: [(name: String, size: CGSize)] = [
-        ("a-300dpi.png", CGSize(width: 620, height: 877)),   // A4-ish portrait
-        ("b-150dpi.png", CGSize(width: 310, height: 438)),   // same page, half DPI
+        ("a-300dpi.png", CGSize(width: 620, height: 877)),  // A4-ish portrait
+        ("b-150dpi.png", CGSize(width: 310, height: 438)),  // same page, half DPI
         ("c-landscape.png", CGSize(width: 800, height: 500)),
         ("d-square.png", CGSize(width: 400, height: 400)),
     ]
@@ -161,8 +161,10 @@ import UniformTypeIdentifiers
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        for ratio in [AspectRatio(width: 210, height: 297), AspectRatio(width: 35, height: 45),
-                      AspectRatio(width: 297, height: 210), AspectRatio(width: 1, height: 1)] {
+        for ratio in [
+            AspectRatio(width: 210, height: 297), AspectRatio(width: 35, height: 45),
+            AspectRatio(width: 297, height: 210), AspectRatio(width: 1, height: 1),
+        ] {
             store.setAspectRatio(ratio, forPageIDs: store.state.pages.map(\.id))
             for page in store.state.pages {
                 let crop = try #require(page.crop)

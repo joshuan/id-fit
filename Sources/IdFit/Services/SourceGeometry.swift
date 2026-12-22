@@ -44,9 +44,9 @@ final class SourceGeometry: @unchecked Sendable {
         let url = ref.url(in: folder)
         guard !url.isPDF else { return 72 }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let dpi = properties[kCGImagePropertyDPIWidth] as? Double,
-              dpi > 0
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let dpi = properties[kCGImagePropertyDPIWidth] as? Double,
+            dpi > 0
         else { return 300 }
         // Nonsense metadata would otherwise produce a page metres wide.
         return min(max(dpi, 24), 2400)
@@ -54,9 +54,9 @@ final class SourceGeometry: @unchecked Sendable {
 
     private static func imageSize(url: URL) -> CGSize? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Double,
-              let height = properties[kCGImagePropertyPixelHeight] as? Double
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Double,
+            let height = properties[kCGImagePropertyPixelHeight] as? Double
         else { return nil }
 
         // Orientations 5...8 mean the stored pixels are rotated by 90°.
@@ -68,7 +68,8 @@ final class SourceGeometry: @unchecked Sendable {
 
     private static func pdfPageSize(url: URL, pageIndex: Int) -> CGSize? {
         guard let document = PDFDocument(url: url),
-              let page = document.page(at: pageIndex) else { return nil }
+            let page = document.page(at: pageIndex)
+        else { return nil }
         // The crop box is what viewers show, and it is how a crop applied to
         // the original file is recorded — so it, not the media box, defines
         // the page as the user sees it.

@@ -7,9 +7,10 @@ import Testing
 @Suite struct GrayscaleScanTests {
     /// 300×200 gray, black on the left third, white elsewhere.
     private static func grayScan() -> CGImage {
-        let context = CGContext(data: nil, width: 300, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpaceCreateDeviceGray(),
-                                bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        let context = CGContext(
+            data: nil, width: 300, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue)!
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 300, height: 200))
         context.setFillColor(CGColor(gray: 0, alpha: 1))
@@ -20,10 +21,11 @@ import Testing
     private func brightness(_ image: CGImage, x: Int, y: Int) -> Int {
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
         bytes.withUnsafeMutableBytes {
-            let context = CGContext(data: $0.baseAddress, width: image.width, height: image.height,
-                                    bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let context = CGContext(
+                data: $0.baseAddress, width: image.width, height: image.height,
+                bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
         // Rows in memory run from the top.

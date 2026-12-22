@@ -39,20 +39,25 @@ enum ImageWriter {
     ) throws {
         var properties: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: lossyQuality]
         if let source,
-           let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
-           let existing = CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any] {
-            for key in [kCGImagePropertyDPIWidth, kCGImagePropertyDPIHeight,
-                        kCGImagePropertyProfileName, kCGImagePropertyExifDictionary,
-                        kCGImagePropertyIPTCDictionary, kCGImagePropertyTIFFDictionary] {
+            let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
+            let existing = CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any]
+        {
+            for key in [
+                kCGImagePropertyDPIWidth, kCGImagePropertyDPIHeight,
+                kCGImagePropertyProfileName, kCGImagePropertyExifDictionary,
+                kCGImagePropertyIPTCDictionary, kCGImagePropertyTIFFDictionary,
+            ] {
                 if let value = existing[key] { properties[key] = value }
             }
             properties[kCGImagePropertyOrientation] = 1
         }
 
         try AtomicFile.write(to: destination) { temporary in
-            guard let output = CGImageDestinationCreateWithURL(
-                temporary as CFURL, type.identifier as CFString, 1, nil
-            ) else {
+            guard
+                let output = CGImageDestinationCreateWithURL(
+                    temporary as CFURL, type.identifier as CFString, 1, nil
+                )
+            else {
                 throw WriteError.unsupportedFormat(destination.lastPathComponent)
             }
             CGImageDestinationAddImage(output, image, properties as CFDictionary)
@@ -73,16 +78,18 @@ enum ImageWriter {
     /// back on — a large PDF beats no PDF.
     static func jpegBacked(_ image: CGImage) -> CGImage? {
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(
-            data, UTType.jpeg.identifier as CFString, 1, nil
-        ) else { return nil }
+        guard
+            let destination = CGImageDestinationCreateWithData(
+                data, UTType.jpeg.identifier as CFString, 1, nil
+            )
+        else { return nil }
 
         CGImageDestinationAddImage(
             destination, image,
             [kCGImageDestinationLossyCompressionQuality: lossyQuality] as CFDictionary
         )
         guard CGImageDestinationFinalize(destination),
-              let source = CGImageSourceCreateWithData(data as CFData, nil)
+            let source = CGImageSourceCreateWithData(data as CFData, nil)
         else { return nil }
 
         return CGImageSourceCreateImageAtIndex(source, 0, nil)

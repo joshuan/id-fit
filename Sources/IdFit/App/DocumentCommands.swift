@@ -13,10 +13,13 @@ struct DocumentCommands: Commands {
         // where somebody can find out that it exists.
         CommandMenu("Page") {
             ForEach(1...4, id: \.self) { count in
-                Toggle(count.counted("Part"), isOn: Binding(
-                    get: { pages?.partCount == count },
-                    set: { _ in pages?.setPartCount(count) }
-                ))
+                Toggle(
+                    count.counted("Part"),
+                    isOn: Binding(
+                        get: { pages?.partCount == count },
+                        set: { _ in pages?.setPartCount(count) }
+                    )
+                )
                 .keyboardShortcut(KeyEquivalent(Character(String(count))), modifiers: [])
                 .disabled(pages?.partCount == nil)
             }

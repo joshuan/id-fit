@@ -37,8 +37,8 @@ enum PerspectiveCorrector {
         filter?.setValue(point(clamped.bottomLeft), forKey: "inputBottomLeft")
 
         guard let output = filter?.outputImage, !output.extent.isInfinite,
-              output.extent.width >= 1, output.extent.height >= 1,
-              let corrected = context.createCGImage(output, from: output.extent)
+            output.extent.width >= 1, output.extent.height >= 1,
+            let corrected = context.createCGImage(output, from: output.extent)
         else { return nil }
 
         return resized(corrected, toAspect: targetAspect, reference: clamped.rectifiedSize(sourceSize: size))
@@ -54,15 +54,17 @@ enum PerspectiveCorrector {
         let outputHeight = Int(height.rounded())
         guard outputWidth > 0, outputHeight > 0 else { return image }
 
-        guard let context = CGContext(
-            data: nil,
-            width: outputWidth,
-            height: outputHeight,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: PageRenderer.workingSpace(for: image),
-            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-        ) else { return image }
+        guard
+            let context = CGContext(
+                data: nil,
+                width: outputWidth,
+                height: outputHeight,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: PageRenderer.workingSpace(for: image),
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+            )
+        else { return image }
 
         context.interpolationQuality = .high
         context.draw(image, in: CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight))

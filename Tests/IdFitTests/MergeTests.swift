@@ -63,9 +63,11 @@ import UniformTypeIdentifiers
     }
 
     private func emptyFromTrash(_ names: [String]) {
-        guard let trash = try? FileManager.default.url(
-            for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false
-        ) else { return }
+        guard
+            let trash = try? FileManager.default.url(
+                for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+            )
+        else { return }
         for name in names { try? FileManager.default.removeItem(at: trash.appendingPathComponent(name)) }
     }
 
@@ -121,12 +123,13 @@ import UniformTypeIdentifiers
         #expect(try names(in: folder) == ["0-before.png", pdf, "z-after.png"].sorted())
         #expect(store.lastApplyResult?.merged.map(\.file) == [pdf])
         // In the place of the first page it was made of.
-        #expect(store.state.pages.map(\.source) == [
-            SourceRef(file: "0-before.png"),
-            SourceRef(file: pdf, pdfPage: 0),
-            SourceRef(file: pdf, pdfPage: 1),
-            SourceRef(file: "z-after.png"),
-        ])
+        #expect(
+            store.state.pages.map(\.source) == [
+                SourceRef(file: "0-before.png"),
+                SourceRef(file: pdf, pdfPage: 0),
+                SourceRef(file: pdf, pdfPage: 1),
+                SourceRef(file: "z-after.png"),
+            ])
         let pages = try sizes(ofPDF: folder.appendingPathComponent(pdf))
         #expect(pages.count == 2)
         // 400×300 against 600×400: the crop and each page's own shape.
@@ -151,11 +154,12 @@ import UniformTypeIdentifiers
         #expect(try names(in: folder) == ["doc-2.pdf", "doc.pdf"])
         #expect(try sizes(ofPDF: folder.appendingPathComponent("doc-2.pdf")).map { Int($0.width) } == [300, 320])
         #expect(try sizes(ofPDF: folder.appendingPathComponent("doc.pdf")).map { Int($0.width) } == [310])
-        #expect(store.state.pages.map(\.source) == [
-            SourceRef(file: "doc-2.pdf", pdfPage: 0),
-            SourceRef(file: "doc-2.pdf", pdfPage: 1),
-            SourceRef(file: "doc.pdf", pdfPage: 0),
-        ])
+        #expect(
+            store.state.pages.map(\.source) == [
+                SourceRef(file: "doc-2.pdf", pdfPage: 0),
+                SourceRef(file: "doc-2.pdf", pdfPage: 1),
+                SourceRef(file: "doc.pdf", pdfPage: 0),
+            ])
         #expect(store.state.pages[2].id == ids[1])
     }
 

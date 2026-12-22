@@ -266,9 +266,10 @@ import UniformTypeIdentifiers
         )
 
         #expect(result.backupFolder == nil)
-        #expect(!FileManager.default.fileExists(
-            atPath: folder.appendingPathComponent(OriginalsWriter.backupFolderName).path
-        ))
+        #expect(
+            !FileManager.default.fileExists(
+                atPath: folder.appendingPathComponent(OriginalsWriter.backupFolderName).path
+            ))
     }
 
     @Test func backupKeepsTheEarliestCopyAcrossRepeatedApplies() throws {
@@ -330,8 +331,11 @@ import UniformTypeIdentifiers
         writeSplitPDF(size: CGSize(width: 400, height: 600), pages: 1, to: source)
 
         _ = try OriginalsWriter.apply(
-            pages: [Page(source: SourceRef(file: "doc.pdf", pdfPage: 0),
-                         crop: CropRect(x: 0, y: 0, width: 1, height: 0.5))],
+            pages: [
+                Page(
+                    source: SourceRef(file: "doc.pdf", pdfPage: 0),
+                    crop: CropRect(x: 0, y: 0, width: 1, height: 0.5))
+            ],
             folder: folder,
             makeBackup: false
         )
@@ -383,8 +387,9 @@ import UniformTypeIdentifiers
         let result = try OriginalsWriter.apply(
             pages: [
                 Page(source: SourceRef(file: "doc.pdf", pdfPage: 0), crop: topHalf, tilt: 2),
-                Page(source: SourceRef(file: "doc.pdf", pdfPage: 2),
-                     crop: CropRect(x: 0, y: 0, width: 1, height: 0.5)),
+                Page(
+                    source: SourceRef(file: "doc.pdf", pdfPage: 2),
+                    crop: CropRect(x: 0, y: 0, width: 1, height: 0.5)),
             ],
             folder: folder,
             makeBackup: false
@@ -416,8 +421,11 @@ import UniformTypeIdentifiers
         writeSplitPDF(size: CGSize(width: 400, height: 600), pages: 1, to: source)
 
         _ = try OriginalsWriter.apply(
-            pages: [Page(source: SourceRef(file: "doc.pdf", pdfPage: 0),
-                         crop: CropRect(x: 0, y: 0, width: 1, height: 0.4), tilt: 2)],
+            pages: [
+                Page(
+                    source: SourceRef(file: "doc.pdf", pdfPage: 0),
+                    crop: CropRect(x: 0, y: 0, width: 1, height: 0.4), tilt: 2)
+            ],
             folder: folder,
             makeBackup: false
         )
@@ -443,15 +451,17 @@ import UniformTypeIdentifiers
         writeSplitPDF(size: CGSize(width: 400, height: 600), pages: 2, to: source)
 
         let result = try OriginalsWriter.apply(
-            pages: [Page(
-                source: SourceRef(file: "doc.pdf", pdfPage: 0),
-                quad: DocumentQuad(
-                    topLeft: CGPoint(x: 0.05, y: 0.04),
-                    topRight: CGPoint(x: 0.95, y: 0.06),
-                    bottomRight: CGPoint(x: 0.94, y: 0.44),
-                    bottomLeft: CGPoint(x: 0.06, y: 0.42)
+            pages: [
+                Page(
+                    source: SourceRef(file: "doc.pdf", pdfPage: 0),
+                    quad: DocumentQuad(
+                        topLeft: CGPoint(x: 0.05, y: 0.04),
+                        topRight: CGPoint(x: 0.95, y: 0.06),
+                        bottomRight: CGPoint(x: 0.94, y: 0.44),
+                        bottomLeft: CGPoint(x: 0.06, y: 0.42)
+                    )
                 )
-            )],
+            ],
             folder: folder,
             makeBackup: false
         )

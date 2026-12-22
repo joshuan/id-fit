@@ -102,14 +102,18 @@ import Testing
         // A 400×600 document on the centre of a square scan, over by 30°: the
         // corner offsets (±200, ±300) turned clockwise.
         let quad = DocumentQuad(
-            topLeft: CGPoint(x: (500 - 200 * cos30 + 300 * sin30) / 1000,
-                             y: (500 - 200 * sin30 - 300 * cos30) / 1000),
-            topRight: CGPoint(x: (500 + 200 * cos30 + 300 * sin30) / 1000,
-                              y: (500 + 200 * sin30 - 300 * cos30) / 1000),
-            bottomRight: CGPoint(x: (500 + 200 * cos30 - 300 * sin30) / 1000,
-                                 y: (500 + 200 * sin30 + 300 * cos30) / 1000),
-            bottomLeft: CGPoint(x: (500 - 200 * cos30 - 300 * sin30) / 1000,
-                                y: (500 - 200 * sin30 + 300 * cos30) / 1000)
+            topLeft: CGPoint(
+                x: (500 - 200 * cos30 + 300 * sin30) / 1000,
+                y: (500 - 200 * sin30 - 300 * cos30) / 1000),
+            topRight: CGPoint(
+                x: (500 + 200 * cos30 + 300 * sin30) / 1000,
+                y: (500 + 200 * sin30 - 300 * cos30) / 1000),
+            bottomRight: CGPoint(
+                x: (500 + 200 * cos30 - 300 * sin30) / 1000,
+                y: (500 + 200 * sin30 + 300 * cos30) / 1000),
+            bottomLeft: CGPoint(
+                x: (500 - 200 * cos30 - 300 * sin30) / 1000,
+                y: (500 - 200 * sin30 + 300 * cos30) / 1000)
         )
         let made = askew(CGRect(x: 300, y: 200, width: 400, height: 600), by: 30, sourceSize: size)
         for (hand, built) in zip(quad.corners, made.corners) {
@@ -219,16 +223,19 @@ import Testing
     @Test func aLeanTooFineToStoreIsLeftAsItIs() {
         let size = CGSize(width: 1000, height: 1200)
         let rect = CGRect(x: 200, y: 200, width: 600, height: 800)
-        #expect(DetectedDocument.tiltProposal(
-            for: askew(rect, by: 0.1, sourceSize: size), sourceSize: size
-        ) == nil)
-        #expect(DetectedDocument.tiltProposal(
-            for: askew(rect, by: 0, sourceSize: size), sourceSize: size
-        ) == nil)
+        #expect(
+            DetectedDocument.tiltProposal(
+                for: askew(rect, by: 0.1, sourceSize: size), sourceSize: size
+            ) == nil)
+        #expect(
+            DetectedDocument.tiltProposal(
+                for: askew(rect, by: 0, sourceSize: size), sourceSize: size
+            ) == nil)
         // One step is enough to be worth turning.
-        #expect(DetectedDocument.tiltProposal(
-            for: askew(rect, by: 0.25, sourceSize: size), sourceSize: size
-        )?.tilt == -0.2)
+        #expect(
+            DetectedDocument.tiltProposal(
+                for: askew(rect, by: 0.25, sourceSize: size), sourceSize: size
+            )?.tilt == -0.2)
     }
 
     /// A quarter turn is the quarter-turn buttons' job, and a lean that far
@@ -344,19 +351,21 @@ import Testing
             TiltGeometry.resized(
                 crop, corner: .topLeft, toPixelPoint: point,
                 outputRatio: 210.0 / 297.0, tilt: 0, sourceSize: size
-            ) == CropGeometry.resized(
-                crop, corner: .topLeft, toPixelPoint: point,
-                outputRatio: 210.0 / 297.0, sourceSize: size
             )
+                == CropGeometry.resized(
+                    crop, corner: .topLeft, toPixelPoint: point,
+                    outputRatio: 210.0 / 297.0, sourceSize: size
+                )
         )
         #expect(
             TiltGeometry.resized(
                 crop, edge: .right, toPixelPoint: CGPoint(x: 950, y: 400),
                 outputRatio: nil, tilt: 0, sourceSize: size
-            ) == CropGeometry.resized(
-                crop, edge: .right, toPixelPoint: CGPoint(x: 950, y: 400),
-                outputRatio: nil, sourceSize: size
             )
+                == CropGeometry.resized(
+                    crop, edge: .right, toPixelPoint: CGPoint(x: 950, y: 400),
+                    outputRatio: nil, sourceSize: size
+                )
         )
     }
 

@@ -113,10 +113,12 @@ import UniformTypeIdentifiers
 
         SourceGeometry.shared.invalidate()
         let copy = folder.appendingPathComponent("scan-2.png")
-        #expect(SourceGeometry.shared.size(for: SourceRef(file: "scan.png"), in: folder)
-            == CGSize(width: 400, height: 300))
-        #expect(SourceGeometry.shared.size(for: SourceRef(file: "scan-2.png"), in: folder)
-            == CGSize(width: 400, height: 300))
+        #expect(
+            SourceGeometry.shared.size(for: SourceRef(file: "scan.png"), in: folder)
+                == CGSize(width: 400, height: 300))
+        #expect(
+            SourceGeometry.shared.size(for: SourceRef(file: "scan-2.png"), in: folder)
+                == CGSize(width: 400, height: 300))
 
         // The first page kept the file and the top of the scan; the second
         // page's own file holds the half nobody else claimed.
@@ -127,14 +129,16 @@ import UniformTypeIdentifiers
     @Test func aThirdPageOnTheSameScanGetsAThirdFile() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeSplitPNG(size: CGSize(width: 400, height: 600),
-                      to: folder.appendingPathComponent("scan.png"))
+        writeSplitPNG(
+            size: CGSize(width: 400, height: 600),
+            to: folder.appendingPathComponent("scan.png"))
 
         let pages = [
             Page(source: SourceRef(file: "scan.png"), crop: topHalf),
             Page(source: SourceRef(file: "scan.png"), crop: bottomHalf),
-            Page(source: SourceRef(file: "scan.png"),
-                 crop: CropRect(x: 0, y: 0.25, width: 1, height: 0.5)),
+            Page(
+                source: SourceRef(file: "scan.png"),
+                crop: CropRect(x: 0, y: 0.25, width: 1, height: 0.5)),
         ]
         let result = try OriginalsWriter.apply(pages: pages, folder: folder, makeBackup: false)
 
@@ -148,8 +152,9 @@ import UniformTypeIdentifiers
     @Test func aNameAlreadyInTheFolderIsNotWrittenOver() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeSplitPNG(size: CGSize(width: 400, height: 600),
-                      to: folder.appendingPathComponent("scan.png"))
+        writeSplitPNG(
+            size: CGSize(width: 400, height: 600),
+            to: folder.appendingPathComponent("scan.png"))
         let occupied = folder.appendingPathComponent("scan-2.png")
         writeSplitPNG(size: CGSize(width: 100, height: 100), to: occupied)
         let untouched = try Data(contentsOf: occupied)
@@ -183,8 +188,9 @@ import UniformTypeIdentifiers
 
         SourceGeometry.shared.invalidate()
         let copy = folder.appendingPathComponent("scan-2.png")
-        #expect(SourceGeometry.shared.size(for: SourceRef(file: "scan-2.png"), in: folder)
-            == CGSize(width: 400, height: 600))
+        #expect(
+            SourceGeometry.shared.size(for: SourceRef(file: "scan-2.png"), in: folder)
+                == CGSize(width: 400, height: 600))
         #expect(isRed(try colour(of: copy, atRelativeY: 0.25)))
         #expect(isBlue(try colour(of: copy, atRelativeY: 0.75)))
     }
@@ -194,8 +200,9 @@ import UniformTypeIdentifiers
     @Test func untouchedDuplicatesLeaveTheFolderAlone() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeSplitPNG(size: CGSize(width: 400, height: 600),
-                      to: folder.appendingPathComponent("scan.png"))
+        writeSplitPNG(
+            size: CGSize(width: 400, height: 600),
+            to: folder.appendingPathComponent("scan.png"))
 
         let result = try OriginalsWriter.apply(
             pages: [
@@ -421,8 +428,9 @@ import UniformTypeIdentifiers
     @Test func theDocumentFollowsItsPagesToTheirNewFiles() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeSplitPNG(size: CGSize(width: 400, height: 600),
-                      to: folder.appendingPathComponent("scan.png"))
+        writeSplitPNG(
+            size: CGSize(width: 400, height: 600),
+            to: folder.appendingPathComponent("scan.png"))
 
         let store = DocumentStore()
         await store.openFolder(folder)

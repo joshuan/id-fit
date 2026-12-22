@@ -38,17 +38,17 @@ import Testing
 
     /// Trimmed to the fields that are read, in GitHub's shape.
     private static let payload = """
-    {
-      "tag_name": "v1.4.0",
-      "html_url": "https://github.com/joshuan/id-fit/releases/tag/v1.4.0",
-      "assets": [
         {
-          "name": "IdFit.zip",
-          "browser_download_url": "https://github.com/joshuan/id-fit/releases/download/v1.4.0/IdFit.zip"
+          "tag_name": "v1.4.0",
+          "html_url": "https://github.com/joshuan/id-fit/releases/tag/v1.4.0",
+          "assets": [
+            {
+              "name": "IdFit.zip",
+              "browser_download_url": "https://github.com/joshuan/id-fit/releases/download/v1.4.0/IdFit.zip"
+            }
+          ]
         }
-      ]
-    }
-    """
+        """
 
     @Test func theReleaseIsReadFromGitHubsAnswer() throws {
         let release = try UpdateChecker.parse(Data(Self.payload.utf8))
@@ -60,12 +60,12 @@ import Testing
     /// A release published before its build finished has notes but no archive.
     @Test func aReleaseWithoutTheArchiveStillReportsItsVersion() throws {
         let json = """
-        {
-          "tag_name": "v2.0.0",
-          "html_url": "https://github.com/joshuan/id-fit/releases/tag/v2.0.0",
-          "assets": []
-        }
-        """
+            {
+              "tag_name": "v2.0.0",
+              "html_url": "https://github.com/joshuan/id-fit/releases/tag/v2.0.0",
+              "assets": []
+            }
+            """
         let release = try UpdateChecker.parse(Data(json.utf8))
         #expect(release.version == "2.0.0")
         #expect(release.download == nil)

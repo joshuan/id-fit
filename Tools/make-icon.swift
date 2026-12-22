@@ -1,3 +1,6 @@
+// swift-format-ignore-file: NeverForceUnwrap
+// (a script: failing loudly is all it can do)
+//
 // Generates Sources/IdFit/Resources/AppIcon.icns.
 // Run via `make icon` — the result is committed, so this only needs rerunning
 // when the artwork changes.
@@ -52,8 +55,9 @@ func drawIcon(size: CGFloat, in context: CGContext) {
         width: sheetWidth,
         height: sheetHeight
     )
-    context.setShadow(offset: CGSize(width: 0, height: -8 * unit), blur: 30 * unit,
-                      color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.35))
+    context.setShadow(
+        offset: CGSize(width: 0, height: -8 * unit), blur: 30 * unit,
+        color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.35))
     context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
     context.addPath(CGPath(roundedRect: sheet, cornerWidth: 24 * unit, cornerHeight: 24 * unit, transform: nil))
     context.fillPath()
@@ -66,23 +70,30 @@ func drawIcon(size: CGFloat, in context: CGContext) {
     let lineInset = 54 * unit
     for index in 0..<4 {
         let y = sheet.maxY - 150 * unit - CGFloat(index) * lineSpacing
-        context.fill(CGRect(x: sheet.minX + lineInset, y: y,
-                            width: sheetWidth - lineInset * 2, height: lineHeight))
+        context.fill(
+            CGRect(
+                x: sheet.minX + lineInset, y: y,
+                width: sheetWidth - lineInset * 2, height: lineHeight))
     }
 
     // A portrait placeholder with two fields beside it, like an ID document.
-    let portrait = CGRect(x: sheet.minX + lineInset, y: sheet.minY + 78 * unit,
-                          width: 130 * unit, height: 165 * unit)
+    let portrait = CGRect(
+        x: sheet.minX + lineInset, y: sheet.minY + 78 * unit,
+        width: 130 * unit, height: 165 * unit)
     context.setFillColor(CGColor(red: 0.55, green: 0.64, blue: 0.78, alpha: 1))
     context.fill(portrait)
 
     context.setFillColor(CGColor(red: 0.72, green: 0.76, blue: 0.83, alpha: 1))
     let fieldX = portrait.maxX + 34 * unit
     let fieldWidth = sheet.maxX - lineInset - fieldX
-    context.fill(CGRect(x: fieldX, y: portrait.maxY - lineHeight,
-                        width: fieldWidth, height: lineHeight))
-    context.fill(CGRect(x: fieldX, y: portrait.maxY - lineHeight - lineSpacing,
-                        width: fieldWidth * 0.6, height: lineHeight))
+    context.fill(
+        CGRect(
+            x: fieldX, y: portrait.maxY - lineHeight,
+            width: fieldWidth, height: lineHeight))
+    context.fill(
+        CGRect(
+            x: fieldX, y: portrait.maxY - lineHeight - lineSpacing,
+            width: fieldWidth * 0.6, height: lineHeight))
 
     // Crop marks: four corner brackets around the sheet.
     let markLength = 120 * unit

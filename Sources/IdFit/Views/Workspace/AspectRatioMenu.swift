@@ -29,9 +29,10 @@ struct AspectRatioMenu: View {
             Label(label, systemImage: "aspectratio")
         }
         .disabled(targets.isEmpty)
-        .help(targets.isEmpty
-            ? "Select pages to give them a format"
-            : targets.count == 1 ? "Format of this page" : "Format of the \(targets.count) selected pages")
+        .help(
+            targets.isEmpty
+                ? "Select pages to give them a format"
+                : targets.count == 1 ? "Format of this page" : "Format of the \(targets.count) selected pages")
     }
 
     /// The formats among the targets, nil standing for free.

@@ -53,9 +53,10 @@ import Testing
 
     @Test func anUnusualDirectoryIsFlaggedAsProbablyNotOnPath() {
         #expect(!CommandLineInstaller.isLikelyOnPath(URL(fileURLWithPath: "/tmp")))
-        #expect(!CommandLineInstaller.isLikelyOnPath(
-            URL(fileURLWithPath: NSHomeDirectory() + "/Desktop")
-        ))
+        #expect(
+            !CommandLineInstaller.isLikelyOnPath(
+                URL(fileURLWithPath: NSHomeDirectory() + "/Desktop")
+            ))
     }
 }
 
@@ -122,15 +123,17 @@ import Testing
 
         // Whichever won, the folder and its pages must belong together.
         let folder = try #require(store.folderURL)
-        let expected = folder.standardizedFileURL == second.standardizedFileURL
+        let expected =
+            folder.standardizedFileURL == second.standardizedFileURL
             ? ["b.jpg", "c.jpg"]
             : ["a.jpg"]
         #expect(store.state.pages.map(\.source.file) == expected)
         // Whatever the outcome, no page may come from the other folder.
         for page in store.state.pages {
-            #expect(FileManager.default.fileExists(
-                atPath: folder.appendingPathComponent(page.source.file).path
-            ))
+            #expect(
+                FileManager.default.fileExists(
+                    atPath: folder.appendingPathComponent(page.source.file).path
+                ))
         }
     }
 }

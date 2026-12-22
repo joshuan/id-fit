@@ -35,7 +35,8 @@ final class ThumbnailProvider: @unchecked Sendable {
         if let cached = cache.object(forKey: key) { return cached }
 
         let url = ref.url(in: folder)
-        let image = url.isPDF
+        let image =
+            url.isPDF
             ? Self.pdfThumbnail(url: url, pageIndex: ref.pdfPage ?? 0, maxPixel: maxPixel)
             : Self.imageThumbnail(url: url, maxPixel: maxPixel)
 
@@ -57,7 +58,8 @@ final class ThumbnailProvider: @unchecked Sendable {
 
     private static func pdfThumbnail(url: URL, pageIndex: Int, maxPixel: CGFloat) -> CGImage? {
         guard let document = PDFDocument(url: url),
-              let page = document.page(at: pageIndex) else { return nil }
+            let page = document.page(at: pageIndex)
+        else { return nil }
         let bounds = page.bounds(for: .cropBox)
         guard bounds.width > 0, bounds.height > 0 else { return nil }
         let scale = maxPixel / max(bounds.width, bounds.height)

@@ -74,9 +74,11 @@ import UniformTypeIdentifiers
     }
 
     private func emptyFromTrash(_ names: [String]) {
-        guard let trash = try? FileManager.default.url(
-            for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false
-        ) else { return }
+        guard
+            let trash = try? FileManager.default.url(
+                for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+            )
+        else { return }
         for name in names { try? FileManager.default.removeItem(at: trash.appendingPathComponent(name)) }
     }
 

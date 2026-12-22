@@ -24,9 +24,11 @@ enum DocumentEdgeDetector {
 
     /// Blocking; call from a background task.
     static func detect(for ref: SourceRef, in folder: URL) -> DetectedDocument? {
-        guard let image = ThumbnailProvider.shared.renderedImage(
-            for: ref, in: folder, maxPixel: analysisSize
-        ) else { return nil }
+        guard
+            let image = ThumbnailProvider.shared.renderedImage(
+                for: ref, in: folder, maxPixel: analysisSize
+            )
+        else { return nil }
         return detect(in: image)
     }
 
@@ -54,7 +56,8 @@ enum DocumentEdgeDetector {
         }
 
         guard let observation = request.results?.first,
-              observation.confidence >= minimumConfidence else { return nil }
+            observation.confidence >= minimumConfidence
+        else { return nil }
 
         let quad = Self.quad(from: observation)
         let crop = quad.boundingCrop

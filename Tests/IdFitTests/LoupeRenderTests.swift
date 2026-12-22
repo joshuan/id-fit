@@ -125,15 +125,16 @@ import Testing
     @Test func zoomingInReallyMagnifies() throws {
         let size = CGSize(width: 400, height: 400)
         func glass(zoom: CGFloat) throws -> Rendered {
-            try render(LoupeView(
-                image: testPage(size: size),
-                // A hair to the left of where red meets blue.
-                focus: CGPoint(x: 0.49, y: 0.5),
-                imageSize: size,
-                guides: [CGPoint(x: 0.49, y: 0.9)],
-                diameter: 120,
-                zoom: zoom
-            ))
+            try render(
+                LoupeView(
+                    image: testPage(size: size),
+                    // A hair to the left of where red meets blue.
+                    focus: CGPoint(x: 0.49, y: 0.5),
+                    imageSize: size,
+                    guides: [CGPoint(x: 0.49, y: 0.9)],
+                    diameter: 120,
+                    zoom: zoom
+                ))
         }
 
         // That boundary is 0.01 of the page away, so it lands further from the

@@ -43,8 +43,10 @@ import UniformTypeIdentifiers
         context.setFillColor(CGColor(red: 0.6, green: 0.6, blue: 0.62, alpha: 1))
         for index in 0..<6 {
             let y = rect.maxY - rect.height * 0.14 - CGFloat(index) * rect.height * 0.12
-            context.fill(CGRect(x: rect.minX + rect.width * 0.12, y: y,
-                                width: rect.width * 0.76, height: rect.height * 0.035))
+            context.fill(
+                CGRect(
+                    x: rect.minX + rect.width * 0.12, y: y,
+                    width: rect.width * 0.76, height: rect.height * 0.035))
         }
 
         let destination = CGImageDestinationCreateWithURL(
@@ -65,10 +67,12 @@ import UniformTypeIdentifiers
         defer { try? FileManager.default.removeItem(at: folder) }
 
         // A tall single page, then a wide open spread.
-        writeScan(name: "1-upright.png", canvas: CGSize(width: 1200, height: 1600),
-                  document: CGRect(x: 0.22, y: 0.15, width: 0.56, height: 0.7), in: folder)
-        writeScan(name: "2-sideways.png", canvas: CGSize(width: 1600, height: 1200),
-                  document: CGRect(x: 0.14, y: 0.2, width: 0.72, height: 0.55), in: folder)
+        writeScan(
+            name: "1-upright.png", canvas: CGSize(width: 1200, height: 1600),
+            document: CGRect(x: 0.22, y: 0.15, width: 0.56, height: 0.7), in: folder)
+        writeScan(
+            name: "2-sideways.png", canvas: CGSize(width: 1600, height: 1200),
+            document: CGRect(x: 0.14, y: 0.2, width: 0.72, height: 0.55), in: folder)
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -93,8 +97,9 @@ import UniformTypeIdentifiers
     @Test func aPageCanBeTurnedSidewaysByHand() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeScan(name: "a.png", canvas: CGSize(width: 1200, height: 1600),
-                  document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
+        writeScan(
+            name: "a.png", canvas: CGSize(width: 1200, height: 1600),
+            document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -112,10 +117,12 @@ import UniformTypeIdentifiers
     @Test func orientationSurvivesReopeningAndRatioChanges() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeScan(name: "a.png", canvas: CGSize(width: 1200, height: 1600),
-                  document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
-        writeScan(name: "b.png", canvas: CGSize(width: 1600, height: 1200),
-                  document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
+        writeScan(
+            name: "a.png", canvas: CGSize(width: 1200, height: 1600),
+            document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
+        writeScan(
+            name: "b.png", canvas: CGSize(width: 1600, height: 1200),
+            document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -138,10 +145,12 @@ import UniformTypeIdentifiers
     @Test func sidewaysPagesExportOnTheSameSheetTurned() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeScan(name: "a.png", canvas: CGSize(width: 1200, height: 1600),
-                  document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
-        writeScan(name: "b.png", canvas: CGSize(width: 1600, height: 1200),
-                  document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
+        writeScan(
+            name: "a.png", canvas: CGSize(width: 1200, height: 1600),
+            document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
+        writeScan(
+            name: "b.png", canvas: CGSize(width: 1600, height: 1200),
+            document: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), in: folder)
 
         let store = DocumentStore()
         await store.openFolder(folder)
@@ -158,8 +167,8 @@ import UniformTypeIdentifiers
         let first = try #require(document.page(at: 1)).getBoxRect(.mediaBox)
         let second = try #require(document.page(at: 2)).getBoxRect(.mediaBox)
 
-        #expect(first.height > first.width)   // upright
-        #expect(second.width > second.height) // turned
+        #expect(first.height > first.width)  // upright
+        #expect(second.width > second.height)  // turned
         // Same sheet either way.
         #expect(abs(first.width - second.height) < 1)
         #expect(abs(first.height - second.width) < 1)

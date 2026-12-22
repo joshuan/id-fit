@@ -36,9 +36,11 @@ enum TextLeveler {
     /// - Returns: the tilt that levels the text, in the clockwise degrees
     ///   `Page.tilt` uses, or nil when there is no text to go by.
     static func levelingTilt(for ref: SourceRef, in folder: URL, region: CropRect?) -> Double? {
-        guard let image = ThumbnailProvider.shared.renderedImage(
-            for: ref, in: folder, maxPixel: analysisSize
-        ) else { return nil }
+        guard
+            let image = ThumbnailProvider.shared.renderedImage(
+                for: ref, in: folder, maxPixel: analysisSize
+            )
+        else { return nil }
         return levelingTilt(in: image, region: region)
     }
 
@@ -78,12 +80,14 @@ enum TextLeveler {
         guard width > 0, height > 0 else { return nil }
         var gray = [UInt8](repeating: 255, count: width * height)
         let drawn = gray.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(
-                data: buffer.baseAddress, width: width, height: height,
-                bitsPerComponent: 8, bytesPerRow: width,
-                space: CGColorSpaceCreateDeviceGray(),
-                bitmapInfo: CGImageAlphaInfo.none.rawValue
-            ) else { return false }
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(),
+                    bitmapInfo: CGImageAlphaInfo.none.rawValue
+                )
+            else { return false }
             context.setFillColor(gray: 1, alpha: 1)
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))

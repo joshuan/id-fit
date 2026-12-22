@@ -28,10 +28,12 @@ struct ApplyToOriginalsSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("Page order is not written into the files — it stays in the folder's ID Fit document and in the exported PDF.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                "Page order is not written into the files — it stays in the folder's ID Fit document and in the exported PDF."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             if plan.altersOriginals {
                 Toggle("Keep untouched copies in \(OriginalsWriter.backupFolderName)", isOn: $makeBackup)

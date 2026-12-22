@@ -14,8 +14,8 @@ enum PartCompositor {
         var parts: [CGImage] = []
         for region in composition.regions {
             guard region.isConvex,
-                  let aspect = region.naturalAspect(sourceSize: sourceSize),
-                  let corrected = PerspectiveCorrector.straighten(source, quad: region, targetAspect: aspect)
+                let aspect = region.naturalAspect(sourceSize: sourceSize),
+                let corrected = PerspectiveCorrector.straighten(source, quad: region, targetAspect: aspect)
             else { return nil }
             parts.append(PageRenderer.rotate(corrected, by: rotation))
         }
@@ -27,11 +27,13 @@ enum PartCompositor {
         let gaps = gap * (parts.count - 1)
         let width = (vertical ? widest : parts.map(\.width).reduce(0, +) + gaps) + 2 * margin
         let height = (vertical ? parts.map(\.height).reduce(0, +) + gaps : tallest) + 2 * margin
-        guard let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: PageRenderer.sRGB,
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return nil }
+        guard
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: PageRenderer.sRGB,
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )
+        else { return nil }
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         var offset = margin

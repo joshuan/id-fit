@@ -43,14 +43,16 @@ import UniformTypeIdentifiers
     /// old guess would have produced for a tilted portrait page.
     private func writeLegacyState(to folder: URL, transposed: Bool) throws {
         var state = ProjectState(
-            pages: [Page(
-                source: SourceRef(file: "cover.png"),
-                crop: CropRect(x: 0.3, y: 0.12, width: 0.4, height: 0.74),
-                autoDetected: true,
-                transposedRatio: transposed,
-                quad: portraitDocument,
-                aspectRatio: AspectRatio(width: 88, height: 125)
-            )]
+            pages: [
+                Page(
+                    source: SourceRef(file: "cover.png"),
+                    crop: CropRect(x: 0.3, y: 0.12, width: 0.4, height: 0.74),
+                    autoDetected: true,
+                    transposedRatio: transposed,
+                    quad: portraitDocument,
+                    aspectRatio: AspectRatio(width: 88, height: 125)
+                )
+            ]
         )
         state.version = 1
         try StateStore.save(state, to: folder)
@@ -129,14 +131,16 @@ import UniformTypeIdentifiers
             let page = store.state.pages[0]
             let target = try #require((page).outputRatio)
             let document = try #require(page.quad).rectifiedSize(sourceSize: size)
-            let produced = page.rotation % 180 == 0
+            let produced =
+                page.rotation % 180 == 0
                 ? document.width / document.height
                 : document.height / document.width
             // The page must claim whichever way round is nearer to what its
             // corners produce. The two are not equal — snapping a document to
             // the shape it is meant to have is the point — but picking the
             // further of the two is what stretches it.
-            let nearer = abs(produced - passport) <= abs(produced - 1 / passport)
+            let nearer =
+                abs(produced - passport) <= abs(produced - 1 / passport)
                 ? passport
                 : 1 / passport
             #expect(abs(target - nearer) < 0.0001)

@@ -45,8 +45,11 @@ import Testing
         // A folder last opened by an earlier version.
         let legacy = folder.appendingPathComponent(StateStore.legacyFileName)
         let saved = ProjectState(
-            pages: [Page(source: SourceRef(file: "a.jpg"), crop: CropRect(x: 0, y: 0, width: 0.5, height: 0.5),
-                         aspectRatio: AspectRatio(width: 88, height: 125))]
+            pages: [
+                Page(
+                    source: SourceRef(file: "a.jpg"), crop: CropRect(x: 0, y: 0, width: 0.5, height: 0.5),
+                    aspectRatio: AspectRatio(width: 88, height: 125))
+            ]
         )
         try JSONEncoder().encode(saved).write(to: legacy)
 

@@ -117,12 +117,13 @@ enum CropGeometry {
             height = sourceSize.height
             width = height * aspect
         }
-        return unclampedCropRect(CGRect(
-            x: (sourceSize.width - width) / 2,
-            y: (sourceSize.height - height) / 2,
-            width: width,
-            height: height
-        ), sourceSize: sourceSize)
+        return unclampedCropRect(
+            CGRect(
+                x: (sourceSize.width - width) / 2,
+                y: (sourceSize.height - height) / 2,
+                width: width,
+                height: height
+            ), sourceSize: sourceSize)
     }
 
     /// The largest crop of the required ratio, centered on the source.
@@ -178,7 +179,9 @@ enum CropGeometry {
 
     /// Moves the crop by a delta given in source pixels, keeping it inside
     /// the source — or inside `area`, when it may reach past the scan.
-    static func moved(_ crop: CropRect, byPixels delta: CGSize, sourceSize: CGSize, within area: CGRect? = nil) -> CropRect {
+    static func moved(_ crop: CropRect, byPixels delta: CGSize, sourceSize: CGSize, within area: CGRect? = nil)
+        -> CropRect
+    {
         let area = area ?? CGRect(origin: .zero, size: sourceSize)
         var rect = pixelRect(crop, sourceSize: sourceSize)
         rect.origin.x = min(max(rect.origin.x + delta.width, area.minX), area.maxX - rect.width)
@@ -279,12 +282,13 @@ enum CropGeometry {
                 across: rect.height,
                 minimumAlong: max(minimumFraction * sourceSize.width, 1)
             )
-            return cropRect(CGRect(
-                x: edge == .left ? anchor - width : anchor,
-                y: aspect == nil ? rect.minY : rect.midY - height / 2,
-                width: width,
-                height: height
-            ), sourceSize: sourceSize, within: area)
+            return cropRect(
+                CGRect(
+                    x: edge == .left ? anchor - width : anchor,
+                    y: aspect == nil ? rect.minY : rect.midY - height / 2,
+                    width: width,
+                    height: height
+                ), sourceSize: sourceSize, within: area)
         case .top, .bottom:
             let anchor = edge == .top ? rect.maxY : rect.minY
             let (height, width) = edgeLengths(
@@ -295,12 +299,13 @@ enum CropGeometry {
                 across: rect.width,
                 minimumAlong: max(minimumFraction * sourceSize.height, 1)
             )
-            return cropRect(CGRect(
-                x: aspect == nil ? rect.minX : rect.midX - width / 2,
-                y: edge == .top ? anchor - height : anchor,
-                width: width,
-                height: height
-            ), sourceSize: sourceSize, within: area)
+            return cropRect(
+                CGRect(
+                    x: aspect == nil ? rect.minX : rect.midX - width / 2,
+                    y: edge == .top ? anchor - height : anchor,
+                    width: width,
+                    height: height
+                ), sourceSize: sourceSize, within: area)
         }
     }
 

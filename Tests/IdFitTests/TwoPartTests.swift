@@ -16,14 +16,17 @@ import Testing
     )
 
     private func scan() -> CGImage {
-        let context = CGContext(data: nil, width: 800, height: 1000, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let context = CGContext(
+            data: nil, width: 800, height: 1000, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.setFillColor(CGColor(red: 0, green: 0.6, blue: 0, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 800, height: 1000))
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        for (quad, color) in [(top, CGColor(colorSpace: space, components: [1, 0, 0, 1])!),
-                              (bottom, CGColor(colorSpace: space, components: [0, 0, 1, 1])!)] {
+        for (quad, color) in [
+            (top, CGColor(colorSpace: space, components: [1, 0, 0, 1])!),
+            (bottom, CGColor(colorSpace: space, components: [0, 0, 1, 1])!),
+        ] {
             context.setFillColor(color)
             context.beginPath()
             for (index, point) in quad.corners.enumerated() {
@@ -39,10 +42,11 @@ import Testing
     private func color(_ image: CGImage, x: Double, y: Double) -> (r: Int, g: Int, b: Int) {
         var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
         pixels.withUnsafeMutableBytes { bytes in
-            let context = CGContext(data: bytes.baseAddress, width: image.width, height: image.height,
-                                    bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let context = CGContext(
+                data: bytes.baseAddress, width: image.width, height: image.height,
+                bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
         let offset = (Int(y * Double(image.height)) * image.width + Int(x * Double(image.width))) * 4
@@ -52,7 +56,8 @@ import Testing
     private func makeFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("id-fit-parts-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try ImageWriter.write(scan(), to: folder.appendingPathComponent("scan.png"), type: .png, inheritingMetadataFrom: nil)
+        try ImageWriter.write(
+            scan(), to: folder.appendingPathComponent("scan.png"), type: .png, inheritingMetadataFrom: nil)
         return folder
     }
 
@@ -73,9 +78,10 @@ import Testing
     }
 
     @Test func rotatingPartsDoesNotReverseTheirOrder() throws {
-        let image = try #require(PartCompositor.render(
-            scan(), composition: PartComposition(regions: [top, bottom]), rotation: 180
-        ))
+        let image = try #require(
+            PartCompositor.render(
+                scan(), composition: PartComposition(regions: [top, bottom]), rotation: 180
+            ))
         let first = color(image, x: 0.5, y: 0.25)
         let second = color(image, x: 0.5, y: 0.75)
         #expect(first.r > 230 && first.b < 25)
@@ -88,7 +94,8 @@ import Testing
         crossed.topLeft = top.bottomRight
         crossed.bottomRight = top.topLeft
         #expect(!crossed.isConvex)
-        #expect(PartCompositor.render(scan(), composition: PartComposition(regions: [crossed, bottom]), rotation: 0) == nil)
+        #expect(
+            PartCompositor.render(scan(), composition: PartComposition(regions: [crossed, bottom]), rotation: 0) == nil)
     }
 
     @Test func manualModeAndOrderSurviveReopening() async throws {

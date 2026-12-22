@@ -6,9 +6,10 @@ import Testing
     @Test func codableRoundTrip() throws {
         let state = ProjectState(
             pages: [
-                Page(source: SourceRef(file: "scan-01.jpg"), rotation: 90,
-                     crop: CropRect(x: 0.1, y: 0.2, width: 0.5, height: 0.6),
-                     aspectRatio: AspectRatio(width: 210, height: 297)),
+                Page(
+                    source: SourceRef(file: "scan-01.jpg"), rotation: 90,
+                    crop: CropRect(x: 0.1, y: 0.2, width: 0.5, height: 0.6),
+                    aspectRatio: AspectRatio(width: 210, height: 297)),
                 Page(source: SourceRef(file: "scans.pdf", pdfPage: 2)),
             ]
         )
@@ -21,11 +22,11 @@ import Testing
     /// every page it held takes it, and a page that was reset stays free.
     @Test func anOldSharedFormatGoesToThePagesItHeld() throws {
         let json = """
-        {"cropAspectRatio": {"width": 210, "height": 297}, "pages": [
-            {"source": {"file": "a.jpg"}},
-            {"source": {"file": "b.jpg"}, "ignoresSharedRatio": true}
-        ]}
-        """
+            {"cropAspectRatio": {"width": 210, "height": 297}, "pages": [
+                {"source": {"file": "a.jpg"}},
+                {"source": {"file": "b.jpg"}, "ignoresSharedRatio": true}
+            ]}
+            """
         let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
         #expect(state.pages[0].aspectRatio == AspectRatio(width: 210, height: 297))
         #expect(state.pages[1].aspectRatio == nil)
@@ -38,8 +39,8 @@ import Testing
 
     @Test func decodesMinimalJSONWithDefaults() throws {
         let json = """
-        {"pages": [{"source": {"file": "a.jpg"}}]}
-        """
+            {"pages": [{"source": {"file": "a.jpg"}}]}
+            """
         let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
         #expect(state.version == ProjectState.currentVersion)
         #expect(state.pages[0].aspectRatio == nil)

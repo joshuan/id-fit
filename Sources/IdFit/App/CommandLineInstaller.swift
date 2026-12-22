@@ -13,17 +13,17 @@ enum CommandLineInstaller {
     static var script: String {
         let identifier = Bundle.main.bundleIdentifier ?? "net.shershnev.id-fit"
         return """
-        #!/bin/sh
-        # Opens a folder of scans in ID Fit.
-        # Usage: \(toolName) [folder]
+            #!/bin/sh
+            # Opens a folder of scans in ID Fit.
+            # Usage: \(toolName) [folder]
 
-        if [ "$#" -eq 0 ]; then
-            exec open -b \(identifier)
-        fi
+            if [ "$#" -eq 0 ]; then
+                exec open -b \(identifier)
+            fi
 
-        exec open -b \(identifier) "$@"
+            exec open -b \(identifier) "$@"
 
-        """
+            """
     }
 
     /// Directories users normally have on their PATH, best first.

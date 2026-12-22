@@ -367,8 +367,8 @@ import UniformTypeIdentifiers
 
     @Test func oldStateFilesWithoutCornersStillLoad() throws {
         let json = """
-        {"pages": [{"source": {"file": "a.jpg"}}]}
-        """
+            {"pages": [{"source": {"file": "a.jpg"}}]}
+            """
         let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
         #expect(state.pages[0].quad == nil)
         // A document from before the choice existed never said no to it.

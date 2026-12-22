@@ -30,7 +30,8 @@ enum StateStore {
         // A volume root has no name worth taking, and a name that is nothing
         // but dots would make the document hidden — the one thing it must not
         // be.
-        let usable = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ".")).isEmpty
+        let usable =
+            cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ".")).isEmpty
             ? "Document"
             : cleaned
         return "\(usable).\(fileExtension)"
@@ -46,7 +47,8 @@ enum StateStore {
         if let entries = try? manager.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: nil
         ) {
-            let documents = entries
+            let documents =
+                entries
                 .filter { $0.pathExtension.lowercased() == fileExtension }
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
             if let first = documents.first { return first }
@@ -95,7 +97,8 @@ enum StateStore {
 
         // Keep writing to whichever document the folder already uses, so a
         // renamed one is not orphaned by a second file appearing beside it.
-        let destination = existingStateFile(in: folder)
+        let destination =
+            existingStateFile(in: folder)
             .flatMap { $0.pathExtension.lowercased() == fileExtension ? $0 : nil }
             ?? stateFileURL(for: folder)
         try data.write(to: destination, options: .atomic)

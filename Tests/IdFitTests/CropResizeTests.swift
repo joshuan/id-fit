@@ -57,7 +57,8 @@ import Testing
         let crop = CropGeometry.centeredCrop(outputRatio: a4, sourceSize: size)
         var widths: [Double] = []
         for step in stride(from: 0, through: 200, by: 25) {
-            widths.append(drag(crop, corner: .topLeft, byPixels: CGSize(width: Double(step), height: 0), ratio: a4).width)
+            widths.append(
+                drag(crop, corner: .topLeft, byPixels: CGSize(width: Double(step), height: 0), ratio: a4).width)
         }
 
         // Every step must shrink it further, by a comparable amount each time.
@@ -80,8 +81,10 @@ import Testing
     @Test func draggingKeepsTheRatioAndStaysInBounds() {
         let crop = CropGeometry.centeredCrop(outputRatio: a4, sourceSize: size)
         for corner in CropGeometry.Corner.allCases {
-            for delta in [CGSize(width: 60, height: 20), CGSize(width: -300, height: -300),
-                          CGSize(width: 5000, height: -40)] {
+            for delta in [
+                CGSize(width: 60, height: 20), CGSize(width: -300, height: -300),
+                CGSize(width: 5000, height: -40),
+            ] {
                 let result = drag(crop, corner: corner, byPixels: delta, ratio: a4)
                 #expect(abs(CropGeometry.exportedRatio(result, sourceSize: size) - a4) < 0.001)
                 #expect(result.x >= -0.0001)
@@ -229,8 +232,10 @@ import Testing
         ]
         for start in crops {
             for edge in CropGeometry.Edge.allCases {
-                for delta in [CGSize(width: -5000, height: 0), CGSize(width: 5000, height: 0),
-                              CGSize(width: 0, height: -5000), CGSize(width: 0, height: 5000)] {
+                for delta in [
+                    CGSize(width: -5000, height: 0), CGSize(width: 5000, height: 0),
+                    CGSize(width: 0, height: -5000), CGSize(width: 0, height: 5000),
+                ] {
                     let result = drag(start, edge: edge, byPixels: delta, ratio: a4)
                     #expect(abs(CropGeometry.exportedRatio(result, sourceSize: size) - a4) < 0.001)
                     #expect(result.x >= -0.0001)

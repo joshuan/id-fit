@@ -31,7 +31,8 @@ extension DocumentStore {
     var missingExportWarning: String? {
         let missing = state.remainingPages.count - pagesToExport.count
         guard missing > 0 else { return nil }
-        return "\(missing.counted("page")) will be skipped — \(missing == 1 ? "its file is" : "their files are") missing."
+        return
+            "\(missing.counted("page")) will be skipped — \(missing == 1 ? "its file is" : "their files are") missing."
     }
 
     var canExport: Bool { !state.remainingPages.isEmpty && !isBusy }

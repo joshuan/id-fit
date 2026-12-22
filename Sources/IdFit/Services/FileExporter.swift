@@ -121,7 +121,7 @@ enum FileExporter {
 
         let ext = sourceURL.pathExtension
         guard let type = ImageWriter.contentType(forExtension: ext),
-              let image = PageRenderer.image(for: page, in: folder)
+            let image = PageRenderer.image(for: page, in: folder)
         else { throw WriteFailure.unreadableSource }
 
         let name = names.name(for: page, index: index, extension: ext)

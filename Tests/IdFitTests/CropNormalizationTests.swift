@@ -81,9 +81,12 @@ import UniformTypeIdentifiers
 
         // Hand-written state with a crop that does not match its ratio.
         let state = ProjectState(
-            pages: [Page(source: SourceRef(file: "a.png"),
-                         crop: CropRect(x: 0, y: 0, width: 1, height: 1),
-                         aspectRatio: AspectRatio(width: 210, height: 297))]
+            pages: [
+                Page(
+                    source: SourceRef(file: "a.png"),
+                    crop: CropRect(x: 0, y: 0, width: 1, height: 1),
+                    aspectRatio: AspectRatio(width: 210, height: 297))
+            ]
         )
         try StateStore.save(state, to: folder)
 

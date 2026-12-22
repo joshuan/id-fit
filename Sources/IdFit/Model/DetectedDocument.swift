@@ -34,8 +34,9 @@ struct DetectedDocument: Equatable, Sendable {
     /// store, where the box around the corners is already the document.
     static func tiltProposal(for quad: DocumentQuad, sourceSize: CGSize) -> TiltProposal? {
         guard let lean = TiltGeometry.lean(of: quad, sourceSize: sourceSize),
-              lean.spread <= maximumEdgeSpread,
-              abs(lean.angle) >= TiltGeometry.step else { return nil }
+            lean.spread <= maximumEdgeSpread,
+            abs(lean.angle) >= TiltGeometry.step
+        else { return nil }
 
         // Quantized before the crop is taken, so the crop and the tilt that is
         // stored describe the same rectangle rather than one a rounding apart.

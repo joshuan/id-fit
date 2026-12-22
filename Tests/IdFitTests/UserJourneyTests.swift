@@ -66,14 +66,15 @@ import UniformTypeIdentifiers
         //    ignored, and numbering is natural rather than lexicographic.
         let store = DocumentStore()
         await store.openFolder(folder)
-        #expect(store.state.pages.map(\.source) == [
-            SourceRef(file: "scan-1.png"),
-            SourceRef(file: "scan-2.png"),
-            SourceRef(file: "scan-10.png"),
-            SourceRef(file: "scanner.pdf", pdfPage: 0),
-            SourceRef(file: "scanner.pdf", pdfPage: 1),
-            SourceRef(file: "scanner.pdf", pdfPage: 2),
-        ])
+        #expect(
+            store.state.pages.map(\.source) == [
+                SourceRef(file: "scan-1.png"),
+                SourceRef(file: "scan-2.png"),
+                SourceRef(file: "scan-10.png"),
+                SourceRef(file: "scanner.pdf", pdfPage: 0),
+                SourceRef(file: "scanner.pdf", pdfPage: 1),
+                SourceRef(file: "scanner.pdf", pdfPage: 2),
+            ])
 
         // 2. Put the pages in the right order.
         store.movePage(id: store.state.pages[2].id, toIndex: 0)
@@ -200,7 +201,8 @@ import UniformTypeIdentifiers
         for page in reopened.state.pages.dropLast() {
             let pageCrop = try #require(page.crop)
             let pageSize = try #require(reopened.sourceSizes[page.source])
-            #expect(abs(CropGeometry.exportedRatio(pageCrop, sourceSize: pageSize, rotation: page.rotation) - a4) < 0.001)
+            #expect(
+                abs(CropGeometry.exportedRatio(pageCrop, sourceSize: pageSize, rotation: page.rotation) - a4) < 0.001)
         }
     }
 

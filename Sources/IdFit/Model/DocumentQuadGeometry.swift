@@ -22,15 +22,18 @@ enum DocumentQuadGeometry {
         // turn clockwise moves the old top-left into the top-right slot.
         let moved = quad.corners.map(turn)
         return switch normalized {
-        case 90: DocumentQuad(
-            topLeft: moved[3], topRight: moved[0], bottomRight: moved[1], bottomLeft: moved[2]
-        )
-        case 180: DocumentQuad(
-            topLeft: moved[2], topRight: moved[3], bottomRight: moved[0], bottomLeft: moved[1]
-        )
-        case 270: DocumentQuad(
-            topLeft: moved[1], topRight: moved[2], bottomRight: moved[3], bottomLeft: moved[0]
-        )
+        case 90:
+            DocumentQuad(
+                topLeft: moved[3], topRight: moved[0], bottomRight: moved[1], bottomLeft: moved[2]
+            )
+        case 180:
+            DocumentQuad(
+                topLeft: moved[2], topRight: moved[3], bottomRight: moved[0], bottomLeft: moved[1]
+            )
+        case 270:
+            DocumentQuad(
+                topLeft: moved[1], topRight: moved[2], bottomRight: moved[3], bottomLeft: moved[0]
+            )
         default: quad
         }
     }

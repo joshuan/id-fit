@@ -77,7 +77,8 @@ struct CropCanvas: View {
                         // The magnifier looks at the untilted scan, so it has
                         // to be pointed at where the handle's corner actually
                         // falls on it.
-                        CornerLoupe(image: image, corner: corner, quad: drag?.distorted ?? turnedQuad(crop), canvas: canvas)
+                        CornerLoupe(
+                            image: image, corner: corner, quad: drag?.distorted ?? turnedQuad(crop), canvas: canvas)
                     }
                 } else {
                     // Nothing framed yet: let the user draw this page's crop.
@@ -268,10 +269,11 @@ struct CropCanvas: View {
                     drag.start, corner: corner, toPixelPoint: point,
                     outputRatio: outputRatio, sourceSize: displayedSize, within: $0
                 )
-            } ?? TiltGeometry.resized(
-                drag.start, corner: corner, toPixelPoint: point,
-                outputRatio: outputRatio, tilt: tilt, sourceSize: displayedSize
-            )
+            }
+                ?? TiltGeometry.resized(
+                    drag.start, corner: corner, toPixelPoint: point,
+                    outputRatio: outputRatio, tilt: tilt, sourceSize: displayedSize
+                )
         case .edge(let edge):
             let origin = CropGeometry.edgePoint(edge, of: drag.start, sourceSize: displayedSize)
             let point = CGPoint(x: origin.x + delta.width, y: origin.y + delta.height)
@@ -280,10 +282,11 @@ struct CropCanvas: View {
                     drag.start, edge: edge, toPixelPoint: point,
                     outputRatio: outputRatio, sourceSize: displayedSize, within: $0
                 )
-            } ?? TiltGeometry.resized(
-                drag.start, edge: edge, toPixelPoint: point,
-                outputRatio: outputRatio, tilt: tilt, sourceSize: displayedSize
-            )
+            }
+                ?? TiltGeometry.resized(
+                    drag.start, edge: edge, toPixelPoint: point,
+                    outputRatio: outputRatio, tilt: tilt, sourceSize: displayedSize
+                )
         }
     }
 

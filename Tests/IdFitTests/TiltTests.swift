@@ -55,15 +55,17 @@ import UniformTypeIdentifiers
         // turn and the top half is the one at the high end of y.
         context.rotate(by: -degrees * .pi / 180)
         context.setFillColor(blue)
-        context.fill(CGRect(
-            x: -document.width / 2, y: -document.height / 2,
-            width: document.width, height: document.height / 2
-        ))
+        context.fill(
+            CGRect(
+                x: -document.width / 2, y: -document.height / 2,
+                width: document.width, height: document.height / 2
+            ))
         context.setFillColor(red)
-        context.fill(CGRect(
-            x: -document.width / 2, y: 0,
-            width: document.width, height: document.height / 2
-        ))
+        context.fill(
+            CGRect(
+                x: -document.width / 2, y: 0,
+                width: document.width, height: document.height / 2
+            ))
         return context.makeImage()!
     }
 
@@ -227,10 +229,12 @@ import UniformTypeIdentifiers
     // MARK: - The document file
 
     @Test func anUntouchedDocumentGainsNoTiltField() throws {
-        let state = ProjectState(pages: [Page(
-            source: SourceRef(file: "a.jpg"),
-            crop: CropRect(x: 0, y: 0, width: 0.5, height: 0.5)
-        )])
+        let state = ProjectState(pages: [
+            Page(
+                source: SourceRef(file: "a.jpg"),
+                crop: CropRect(x: 0, y: 0, width: 0.5, height: 0.5)
+            )
+        ])
         let json = try #require(
             JSONSerialization.jsonObject(with: try JSONEncoder().encode(state)) as? [String: Any]
         )
@@ -260,8 +264,8 @@ import UniformTypeIdentifiers
 
     @Test func documentsWrittenBeforeTiltExistedStillOpen() throws {
         let json = """
-        {"pages": [{"source": {"file": "a.jpg"}, "rotation": 90}]}
-        """
+            {"pages": [{"source": {"file": "a.jpg"}, "rotation": 90}]}
+            """
         let state = try JSONDecoder().decode(ProjectState.self, from: Data(json.utf8))
         #expect(state.pages[0].tilt == 0)
         #expect(state.pages[0].rotation == 90)

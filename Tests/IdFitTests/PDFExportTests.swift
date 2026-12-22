@@ -151,8 +151,9 @@ import UniformTypeIdentifiers
     @Test func exportedImageIsNotFlippedUpsideDown() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(size: CGSize(width: 400, height: 600), top: red, bottom: blue,
-                 to: folder.appendingPathComponent("page.png"))
+        writePNG(
+            size: CGSize(width: 400, height: 600), top: red, bottom: blue,
+            to: folder.appendingPathComponent("page.png"))
 
         let output = folder.appendingPathComponent("out.pdf")
         let result = try PDFExporter.export(
@@ -169,8 +170,9 @@ import UniformTypeIdentifiers
     @Test func exportedImageIsNotMirrored() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(size: CGSize(width: 600, height: 400), left: red, right: blue,
-                 to: folder.appendingPathComponent("page.png"))
+        writePNG(
+            size: CGSize(width: 600, height: 400), left: red, right: blue,
+            to: folder.appendingPathComponent("page.png"))
 
         let output = folder.appendingPathComponent("out.pdf")
         _ = try PDFExporter.export(
@@ -186,15 +188,18 @@ import UniformTypeIdentifiers
     @Test func cropSelectsTheTopHalf() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(size: CGSize(width: 400, height: 600), top: red, bottom: blue,
-                 to: folder.appendingPathComponent("page.png"))
+        writePNG(
+            size: CGSize(width: 400, height: 600), top: red, bottom: blue,
+            to: folder.appendingPathComponent("page.png"))
 
         let output = folder.appendingPathComponent("out.pdf")
         _ = try PDFExporter.export(
-            pages: [Page(
-                source: SourceRef(file: "page.png"),
-                crop: CropRect(x: 0, y: 0, width: 1, height: 0.5)
-            )],
+            pages: [
+                Page(
+                    source: SourceRef(file: "page.png"),
+                    crop: CropRect(x: 0, y: 0, width: 1, height: 0.5)
+                )
+            ],
             folder: folder, to: output, paper: .fitContent
         )
 
@@ -207,15 +212,18 @@ import UniformTypeIdentifiers
     @Test func cropSelectsTheLeftHalf() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(size: CGSize(width: 600, height: 400), left: red, right: blue,
-                 to: folder.appendingPathComponent("page.png"))
+        writePNG(
+            size: CGSize(width: 600, height: 400), left: red, right: blue,
+            to: folder.appendingPathComponent("page.png"))
 
         let output = folder.appendingPathComponent("out.pdf")
         _ = try PDFExporter.export(
-            pages: [Page(
-                source: SourceRef(file: "page.png"),
-                crop: CropRect(x: 0, y: 0, width: 0.5, height: 1)
-            )],
+            pages: [
+                Page(
+                    source: SourceRef(file: "page.png"),
+                    crop: CropRect(x: 0, y: 0, width: 0.5, height: 1)
+                )
+            ],
             folder: folder, to: output, paper: .fitContent
         )
 
@@ -251,8 +259,9 @@ import UniformTypeIdentifiers
     @Test func pdfSourcePageIsExportedUprightAndCropped() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeSourcePDF(size: CGSize(width: 400, height: 600), top: red, bottom: blue,
-                       to: folder.appendingPathComponent("scan.pdf"))
+        writeSourcePDF(
+            size: CGSize(width: 400, height: 600), top: red, bottom: blue,
+            to: folder.appendingPathComponent("scan.pdf"))
 
         let output = folder.appendingPathComponent("out.pdf")
         _ = try PDFExporter.export(
@@ -266,10 +275,12 @@ import UniformTypeIdentifiers
 
         let croppedOutput = folder.appendingPathComponent("cropped.pdf")
         _ = try PDFExporter.export(
-            pages: [Page(
-                source: SourceRef(file: "scan.pdf", pdfPage: 0),
-                crop: CropRect(x: 0, y: 0, width: 1, height: 0.5)
-            )],
+            pages: [
+                Page(
+                    source: SourceRef(file: "scan.pdf", pdfPage: 0),
+                    crop: CropRect(x: 0, y: 0, width: 1, height: 0.5)
+                )
+            ],
             folder: folder, to: croppedOutput, paper: .fitContent
         )
 
@@ -389,8 +400,9 @@ import UniformTypeIdentifiers
     @Test func rotatedPageIsTurnedClockwise() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writePNG(size: CGSize(width: 400, height: 600), top: red, bottom: blue,
-                 to: folder.appendingPathComponent("page.png"))
+        writePNG(
+            size: CGSize(width: 400, height: 600), top: red, bottom: blue,
+            to: folder.appendingPathComponent("page.png"))
 
         let output = folder.appendingPathComponent("out.pdf")
         _ = try PDFExporter.export(
@@ -408,8 +420,9 @@ import UniformTypeIdentifiers
     @Test func rotatedPDFPageIsTurnedClockwise() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        writeSourcePDF(size: CGSize(width: 400, height: 600), top: red, bottom: blue,
-                       to: folder.appendingPathComponent("scan.pdf"))
+        writeSourcePDF(
+            size: CGSize(width: 400, height: 600), top: red, bottom: blue,
+            to: folder.appendingPathComponent("scan.pdf"))
 
         let output = folder.appendingPathComponent("out.pdf")
         _ = try PDFExporter.export(

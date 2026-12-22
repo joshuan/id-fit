@@ -146,12 +146,15 @@ enum PDFPageRewriter {
             // Keep the parts at their original physical scale, including the
             // combined margins and gaps. Using the output image's aspect also
             // avoids stretching it back to the source page's proportions.
-            guard let source = ThumbnailProvider.shared.renderedImage(
-                for: page.source, in: folder, maxPixel: PageRenderer.pdfRasterSize
-            ) else { return nil }
+            guard
+                let source = ThumbnailProvider.shared.renderedImage(
+                    for: page.source, in: folder, maxPixel: PageRenderer.pdfRasterSize
+                )
+            else { return nil }
             let pointsPerPixel = max(displayed.width, displayed.height) / CGFloat(max(source.width, source.height))
-            size = CGSize(width: CGFloat(image.width) * pointsPerPixel,
-                          height: CGFloat(image.height) * pointsPerPixel)
+            size = CGSize(
+                width: CGFloat(image.width) * pointsPerPixel,
+                height: CGFloat(image.height) * pointsPerPixel)
         } else {
             guard let warped = warpedPageSize(for: page, displayed: displayed) else { return nil }
             size = warped
@@ -161,7 +164,7 @@ enum PDFPageRewriter {
         let data = NSMutableData()
         var mediaBox = CGRect(origin: .zero, size: size)
         guard let consumer = CGDataConsumer(data: data),
-              let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
+            let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
         else { return nil }
 
         context.beginPage(mediaBox: &mediaBox)
@@ -194,9 +197,11 @@ enum PDFPageRewriter {
 
         if let quad = page.quad {
             region = quad.boundingCrop
-            guard let value = PageRenderer.straighteningAspect(
-                quad: quad, outputRatio: page.outputRatio, rotation: page.rotation, sourceSize: displayed
-            ) else { return nil }
+            guard
+                let value = PageRenderer.straighteningAspect(
+                    quad: quad, outputRatio: page.outputRatio, rotation: page.rotation, sourceSize: displayed
+                )
+            else { return nil }
             aspect = value
         } else {
             // The same fit the export makes: a turned rectangle needs more room

@@ -152,16 +152,19 @@ import UniformTypeIdentifiers
 
         let size = try #require(store.sourceSizes[page.source])
         let crop = try #require(store.state.pages[0].crop)
-        #expect(crop.isClose(to: TiltGeometry.inscribed(
-            outputRatio: nil, tilt: store.state.pages[0].tilt, sourceSize: size
-        )))
+        #expect(
+            crop.isClose(
+                to: TiltGeometry.inscribed(
+                    outputRatio: nil, tilt: store.state.pages[0].tilt, sourceSize: size
+                )))
         // And the turned rectangle it stands for is inside the scan.
         let quad = TiltGeometry.derivedQuad(
             crop: crop, tilt: store.state.pages[0].tilt, sourceSize: size
         )
-        #expect(quad.corners.allSatisfy {
-            $0.x >= -1e-6 && $0.x <= 1 + 1e-6 && $0.y >= -1e-6 && $0.y <= 1 + 1e-6
-        })
+        #expect(
+            quad.corners.allSatisfy {
+                $0.x >= -1e-6 && $0.x <= 1 + 1e-6 && $0.y >= -1e-6 && $0.y <= 1 + 1e-6
+            })
     }
 
     /// The frame keeps step with the slider rather than being made once and
@@ -217,9 +220,11 @@ import UniformTypeIdentifiers
 
         let size = try #require(store.sourceSizes[store.state.pages[0].source])
         let crop = try #require(store.state.pages[0].crop)
-        #expect(crop.isClose(to: TiltGeometry.inscribed(
-            outputRatio: nil, tilt: store.state.pages[0].tilt, sourceSize: size
-        )))
+        #expect(
+            crop.isClose(
+                to: TiltGeometry.inscribed(
+                    outputRatio: nil, tilt: store.state.pages[0].tilt, sourceSize: size
+                )))
     }
 
     /// With a common format the frame keeps the shape every other page has.
@@ -236,8 +241,10 @@ import UniformTypeIdentifiers
         let crop = try #require(page.crop)
         let target = try #require((page).outputRatio)
         #expect(abs(CropGeometry.exportedRatio(crop, sourceSize: size, rotation: page.rotation) - target) < 0.01)
-        #expect(crop.isClose(to: TiltGeometry.inscribed(
-            outputRatio: target, rotation: page.rotation, tilt: page.tilt, sourceSize: size
-        )))
+        #expect(
+            crop.isClose(
+                to: TiltGeometry.inscribed(
+                    outputRatio: target, rotation: page.rotation, tilt: page.tilt, sourceSize: size
+                )))
     }
 }
