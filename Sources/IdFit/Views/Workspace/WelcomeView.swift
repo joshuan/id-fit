@@ -63,11 +63,17 @@ struct WelcomeView: View {
 
     private func row(for url: URL) -> some View {
         HStack(spacing: 10) {
-            Button(url.lastPathComponent) {
+            Button {
                 Task { await store.openFolderOrParent(of: url) }
+            } label: {
+                Text(url.lastPathComponent)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
             .buttonStyle(.link)
-            .lineLimit(1)
+            // The name goes before the place it is in when there is no room
+            // for both.
+            .layoutPriority(1)
 
             Text(containingPath(of: url))
                 .font(.callout)
