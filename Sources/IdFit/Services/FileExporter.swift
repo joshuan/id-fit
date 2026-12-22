@@ -65,7 +65,7 @@ enum FileExporter {
     private struct NameAllocator {
         let width: Int
         let naming: ExportOptions.Naming
-        private var taken: Set<String> = []
+        private var names = FileNames()
 
         init(pageCount: Int, naming: ExportOptions.Naming) {
             self.width = max(String(pageCount).count, 3)
@@ -81,15 +81,7 @@ enum FileExporter {
                 let stem = (page.source.file as NSString).deletingPathExtension
                 base = page.source.pdfPage.map { "\(stem)-p\($0 + 1)" } ?? stem
             }
-
-            var candidate = "\(base).\(ext)"
-            var copy = 2
-            while taken.contains(candidate.lowercased()) {
-                candidate = "\(base) (\(copy)).\(ext)"
-                copy += 1
-            }
-            taken.insert(candidate.lowercased())
-            return candidate
+            return names.claim("\(base).\(ext)") { base, number in "\(base) (\(number))" }
         }
     }
 
@@ -101,11 +93,10 @@ enum FileExporter {
         destination: URL,
         format: ExportOptions.Format
     ) throws -> String {
-        let sourceURL = folder.appendingPathComponent(page.source.file)
-        let outputRatio = page.outputRatio
+        let sourceURL = page.source.url(in: folder)
 
         if format == .jpeg || page.composition != nil {
-            guard let image = PageRenderer.image(for: page, in: folder, outputRatio: outputRatio) else {
+            guard let image = PageRenderer.image(for: page, in: folder) else {
                 throw WriteFailure.unreadableSource
             }
             let name = names.name(for: page, index: index, extension: "jpg")
@@ -130,7 +121,7 @@ enum FileExporter {
 
         let ext = sourceURL.pathExtension
         guard let type = ImageWriter.contentType(forExtension: ext),
-              let image = PageRenderer.image(for: page, in: folder, outputRatio: outputRatio)
+              let image = PageRenderer.image(for: page, in: folder)
         else { throw WriteFailure.unreadableSource }
 
         let name = names.name(for: page, index: index, extension: ext)

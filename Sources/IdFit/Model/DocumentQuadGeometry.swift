@@ -6,7 +6,7 @@ import Foundation
 /// the source's own.
 enum DocumentQuadGeometry {
     static func rotated(_ quad: DocumentQuad, by degrees: Int) -> DocumentQuad {
-        let normalized = ((degrees % 360) + 360) % 360
+        let normalized = QuarterTurn.normalized(degrees)
         guard normalized != 0 else { return quad }
 
         func turn(_ point: CGPoint) -> CGPoint {

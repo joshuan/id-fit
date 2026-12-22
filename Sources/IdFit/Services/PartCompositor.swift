@@ -1,7 +1,9 @@
 import CoreGraphics
 import Foundation
 
+/// Puts the parts of a composed page together into one image.
 enum PartCompositor {
+    /// Pixels between two parts.
     static let gap = 2
 
     /// Rectify independently, then place at native resolution on an opaque
@@ -18,14 +20,16 @@ enum PartCompositor {
             parts.append(PageRenderer.rotate(corrected, by: rotation))
         }
 
-        let margin = max(1, Int((Double(parts.map { max($0.width, $0.height) }.max()!) * 0.025).rounded()))
+        let widest = parts.map(\.width).max() ?? 0
+        let tallest = parts.map(\.height).max() ?? 0
+        let margin = max(1, Int((Double(max(widest, tallest)) * 0.025).rounded()))
         let vertical = composition.layout == .vertical
         let gaps = gap * (parts.count - 1)
-        let width = (vertical ? parts.map(\.width).max()! : parts.map(\.width).reduce(0, +) + gaps) + 2 * margin
-        let height = (vertical ? parts.map(\.height).reduce(0, +) + gaps : parts.map(\.height).max()!) + 2 * margin
+        let width = (vertical ? widest : parts.map(\.width).reduce(0, +) + gaps) + 2 * margin
+        let height = (vertical ? parts.map(\.height).reduce(0, +) + gaps : tallest) + 2 * margin
         guard let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            space: PageRenderer.sRGB,
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         ) else { return nil }
         context.setFillColor(CGColor(gray: 1, alpha: 1))

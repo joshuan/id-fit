@@ -83,7 +83,7 @@ import UniformTypeIdentifiers
         #expect(store.toggleMerge(pageIDs: ids))
         #expect(store.state.pages[0].mergeGroup != nil)
         #expect(store.state.pages[0].mergeGroup == store.state.pages[1].mergeGroup)
-        #expect(store.mergeNumbers[try #require(store.state.pages[0].mergeGroup)] == 1)
+        #expect(store.state.mergeNumbers[try #require(store.state.pages[0].mergeGroup)] == 1)
         #expect(store.hasEditsToApply)
         #expect(try names(in: folder) == ["a.png", "b.png"])
 
@@ -218,7 +218,7 @@ import UniformTypeIdentifiers
         await store.openFolder(folder)
         let ids = store.state.pages.map(\.id)
         store.toggleMerge(pageIDs: ids)
-        #expect(OriginalsWriter.divide(store.state.pages, pageIDs: [ids[0]]).isEmpty)
+        #expect(ApplyPlan(store.state.pages, applying: [ids[0]]).isEmpty)
         await store.applyToOriginals(pageIDs: [ids[0]], makeBackup: false)
 
         #expect(try names(in: folder) == ["a.png", "b.png"])

@@ -93,7 +93,7 @@ import UniformTypeIdentifiers
             try #require(first.crop),
             corner: .topLeft,
             toPixelPoint: CGPoint(x: 120, y: 120),
-            outputRatio: try #require((first).outputRatio),
+            outputRatio: first.outputRatio,
             sourceSize: try #require(store.sourceSizes[first.source]),
             rotation: first.rotation
         )
@@ -118,8 +118,8 @@ import UniformTypeIdentifiers
 
         #expect(store.lastError == nil)
         let export = try #require(store.lastExport)
-        #expect(export.result.exportedPages == 6)
-        #expect(export.result.skippedPages.isEmpty)
+        #expect(export.exportedPages == 6)
+        #expect(export.skippedPages.isEmpty)
 
         let document = try #require(CGPDFDocument(output as CFURL))
         #expect(document.numberOfPages == 6)

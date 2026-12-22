@@ -1,4 +1,4 @@
-import Foundation
+import CoreGraphics
 
 /// What the user asked for when exporting.
 struct ExportOptions: Equatable, Sendable {
@@ -47,6 +47,41 @@ struct ExportOptions: Equatable, Sendable {
     }
 
     var format: Format = .pdf
-    var paper: PDFExporter.Paper = .fitContent
+    var paper: PaperSize = .fitContent
     var naming: Naming = .sequential
+}
+
+/// The paper an exported PDF is laid out on.
+enum PaperSize: String, CaseIterable, Identifiable, Sendable {
+    case a4
+    case usLetter
+    case fitContent
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .a4: "A4"
+        case .usLetter: "US Letter"
+        case .fitContent: "Fit to content"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .a4, .usLetter:
+            "Every page uses the same paper size; orientation follows the crop."
+        case .fitContent:
+            "Pages match the cropped scan exactly, with no margins."
+        }
+    }
+
+    /// Portrait dimensions in points; nil means "follow the content".
+    var portraitSize: CGSize? {
+        switch self {
+        case .a4: CGSize(width: 595.276, height: 841.89)
+        case .usLetter: CGSize(width: 612, height: 792)
+        case .fitContent: nil
+        }
+    }
 }

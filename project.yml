@@ -95,4 +95,8 @@ schemes:
       config: Debug
     test:
       config: Debug
-      targets: [IdFitTests]
+      targets:
+        # Swift Testing only runs side by side when the scheme says so; every
+        # test owns its own temporary folder, so nothing here needs a turn.
+        - name: IdFitTests
+          parallelizable: true

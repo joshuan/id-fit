@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import IdFit
 
+@MainActor
 @Suite struct LoupeTests {
     private let frame = CGRect(x: 100, y: 50, width: 600, height: 400)
 

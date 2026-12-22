@@ -113,7 +113,8 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         store.duplicatePages(ids: [store.state.pages[0].id])
-        store.removePage(id: store.state.pages[1].id)
+        store.toggleDeletion(pageIDs: [store.state.pages[1].id])
+        await store.applyToOriginals(makeBackup: false)
 
         #expect(store.state.pages.count == 1)
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("cover.png").path))

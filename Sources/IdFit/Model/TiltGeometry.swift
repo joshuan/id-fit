@@ -180,11 +180,10 @@ enum TiltGeometry {
         tilt: Double,
         sourceSize: CGSize
     ) -> CropRect {
-        let whole = CropRect(x: 0, y: 0, width: 1, height: 1)
-        guard sourceSize.width > 0, sourceSize.height > 0 else { return whole }
+        guard sourceSize.width > 0, sourceSize.height > 0 else { return .whole }
 
         guard tilt != 0 else {
-            guard let outputRatio else { return whole }
+            guard let outputRatio else { return .whole }
             return CropGeometry.centeredCrop(
                 outputRatio: outputRatio, sourceSize: sourceSize, rotation: rotation
             )

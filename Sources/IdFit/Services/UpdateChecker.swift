@@ -2,11 +2,9 @@ import Foundation
 
 /// Asks GitHub whether a release newer than the running build exists.
 ///
-/// Checking only — the app never replaces itself. Swapping a running bundle
-/// safely is a job for a dedicated framework, and getting it wrong leaves
-/// someone with no working app at all. The prompt points at the release page
-/// instead, whose notes carry both the archive and the one-line install
-/// command.
+/// Checking only: putting the new version in place of the running one is
+/// `UpdateInstaller`'s job, and when to look and what to say is
+/// `UpdateController`'s.
 enum UpdateChecker {
     /// Where releases are published. The install script names the same
     /// repository; both have to move together.
@@ -42,17 +40,16 @@ enum UpdateChecker {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
-    static var latestReleaseURL: URL {
-        URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
-    }
-
     /// - Parameter currentVersion: passed in rather than read from the bundle
     ///   so the comparison can be exercised without one.
     static func check(
         currentVersion: String = runningVersion,
         session: URLSession = .shared
     ) async throws -> Outcome {
-        var request = URLRequest(url: latestReleaseURL)
+        guard let latest = URL(string: "https://api.github.com/repos/\(repository)/releases/latest") else {
+            throw Failure.malformed
+        }
+        var request = URLRequest(url: latest)
         request.timeoutInterval = 15
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         // GitHub turns away API requests that do not identify themselves.

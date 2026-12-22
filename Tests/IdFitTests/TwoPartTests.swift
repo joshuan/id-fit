@@ -111,7 +111,7 @@ import Testing
         #expect(reopened.state.pages[0] == page)
         store.resetPage(forPageID: id)
         #expect(store.state.pages[0].composition == nil)
-        #expect(!OriginalsWriter.isEdited(store.state.pages[0]))
+        #expect(!store.state.pages[0].isEdited)
     }
 
     @Test func movingCornersUpdatesOnlyThatPartAndTheResultKey() async throws {
@@ -182,7 +182,7 @@ import Testing
         await reopened.openFolder(folder)
         #expect(reopened.state.pages.count == 1)
         #expect(reopened.state.pages[0].source.file == "scan.png")
-        #expect(!OriginalsWriter.isEdited(reopened.state.pages[0]))
+        #expect(!reopened.state.pages[0].isEdited)
     }
 
     @Test func savingOneCombinedJPGPreservesTheEditableComposition() async throws {

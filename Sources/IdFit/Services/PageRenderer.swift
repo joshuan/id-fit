@@ -22,70 +22,42 @@ enum PageRenderer {
             case .image(let image):
                 CGSize(width: image.width, height: image.height)
             case .pdfPage(_, let displayed, let crop, let rotation):
-                Self.rotatedSize(
-                    CGSize(width: crop.width * displayed.width, height: crop.height * displayed.height),
-                    rotation: rotation
-                )
+                CGSize(width: crop.width * displayed.width, height: crop.height * displayed.height)
+                    .turned(by: rotation)
             }
-        }
-
-        private static func rotatedSize(_ size: CGSize, rotation: Int) -> CGSize {
-            let normalized = ((rotation % 360) + 360) % 360
-            return normalized % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
         }
     }
 
-    /// - Parameter outputRatio: the proportions the page must end up with,
-    ///   needed only when straightening, which maps the document's corners
-    ///   onto exactly that shape. Nil where the document has no shared format
-    ///   and each page keeps its own.
-    static func content(for page: Page, in folder: URL, outputRatio: Double? = nil) -> Content? {
-        let url = folder.appendingPathComponent(page.source.file)
+    /// Nil when the page's file cannot be read, or the page is not finished.
+    static func content(for page: Page, in folder: URL) -> Content? {
+        let url = page.source.url(in: folder)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
 
-        if page.composition != nil || page.quad != nil || page.tilt != 0 {
-            guard let source = sourcePixels(for: page, at: url, in: folder),
-                  let image = render(source, for: page, outputRatio: outputRatio) else { return nil }
-            return .image(image)
-        }
-
-        if url.pathExtension.lowercased() == "pdf" {
+        if url.isPDF, !page.isWarped {
             guard let document = CGPDFDocument(url as CFURL),
                   let pdfPage = document.page(at: (page.source.pdfPage ?? 0) + 1),
                   let displayed = SourceGeometry.shared.size(for: page.source, in: folder)
             else { return nil }
             return .pdfPage(
-                pdfPage,
-                displayedSize: displayed,
-                crop: page.crop ?? CropRect(x: 0, y: 0, width: 1, height: 1),
-                rotation: page.rotation
+                pdfPage, displayedSize: displayed, crop: page.crop ?? .whole, rotation: page.rotation
             )
         }
 
-        guard let image = fullResolutionImage(at: url) else { return nil }
-        let cropped = crop(image, to: page.crop)
-        return .image(rotate(cropped, by: page.rotation))
+        guard let source = sourcePixels(for: page, at: url, in: folder) else { return nil }
+        return render(source, for: page).map(Content.image)
     }
 
     /// Always pixels, whatever the source was — needed when writing an image
     /// format, where a PDF page cannot stay vector.
-    static func image(for page: Page, in folder: URL, outputRatio: Double?) -> CGImage? {
-        guard let content = content(for: page, in: folder, outputRatio: outputRatio) else { return nil }
-        switch content {
-        case .image(let image):
-            return image
-        case .pdfPage:
-            let url = folder.appendingPathComponent(page.source.file)
-            guard FileManager.default.fileExists(atPath: url.path),
-                  let rendered = ThumbnailProvider.shared.renderedImage(
-                      for: page.source, in: folder, maxPixel: pdfRasterSize
-                  ) else { return nil }
-            return rotate(crop(rendered, to: page.crop), by: page.rotation)
-        }
+    static func image(for page: Page, in folder: URL) -> CGImage? {
+        let url = page.source.url(in: folder)
+        guard FileManager.default.fileExists(atPath: url.path),
+              let source = sourcePixels(for: page, at: url, in: folder) else { return nil }
+        return render(source, for: page)
     }
 
     /// The shape a straightened page is mapped onto, in the *unrotated*
-    /// source's own space. A shared format decides it where there is one —
+    /// source's own space. The page's format decides it where there is one —
     /// held sideways when the page is turned — and otherwise the document's
     /// four corners are the only thing that says what shape it is.
     static func straighteningAspect(
@@ -100,13 +72,13 @@ enum PageRenderer {
 
     /// Shared by export and the live previews. Passing thumbnail pixels keeps
     /// interactive updates cheap while applying exactly the same geometry.
-    static func render(_ source: CGImage, for page: Page, outputRatio: Double?) -> CGImage? {
+    static func render(_ source: CGImage, for page: Page) -> CGImage? {
         if let composition = page.composition {
             return PartCompositor.render(source, composition: composition, rotation: page.rotation)
         }
         let size = CGSize(width: source.width, height: source.height)
         if let quad = page.quad {
-            guard let aspect = straighteningAspect(quad: quad, outputRatio: outputRatio,
+            guard let aspect = straighteningAspect(quad: quad, outputRatio: page.outputRatio,
                                                   rotation: page.rotation, sourceSize: size),
                   let corrected = PerspectiveCorrector.straighten(source, quad: quad, targetAspect: aspect)
             else { return nil }
@@ -114,7 +86,7 @@ enum PageRenderer {
         }
         if page.tilt != 0 {
             let crop = TiltGeometry.fitted(
-                page.crop ?? CropRect(x: 0, y: 0, width: 1, height: 1),
+                page.crop ?? .whole,
                 tilt: page.tilt, sourceSize: size
             )
             let aspect = CropGeometry.exportedRatio(crop, sourceSize: size)
@@ -127,10 +99,10 @@ enum PageRenderer {
         return rotate(crop(source, to: page.crop), by: page.rotation)
     }
 
-    /// Pixels to warp. A PDF page cannot stay vector through a warp, so it is
-    /// rasterized at a size that keeps the print usable.
+    /// The page's scan at full resolution. A PDF page has none of its own, so
+    /// it is rasterized at a size that keeps the print usable.
     private static func sourcePixels(for page: Page, at url: URL, in folder: URL) -> CGImage? {
-        guard url.pathExtension.lowercased() == "pdf" else { return fullResolutionImage(at: url) }
+        guard url.isPDF else { return fullResolutionImage(at: url) }
         return ThumbnailProvider.shared.renderedImage(for: page.source, in: folder, maxPixel: pdfRasterSize)
     }
 
@@ -168,7 +140,7 @@ enum PageRenderer {
         let width = Int(rect.width), height = Int(rect.height)
         guard width >= 1, height >= 1, let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            space: sRGB,
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         ) else { return nil }
         context.setFillColor(CGColor(gray: 1, alpha: 1))
@@ -184,14 +156,12 @@ enum PageRenderer {
     }
 
     static func rotate(_ image: CGImage, by degrees: Int) -> CGImage {
-        let normalized = ((degrees % 360) + 360) % 360
+        let normalized = QuarterTurn.normalized(degrees)
         guard normalized != 0 else { return image }
 
         let width = CGFloat(image.width)
         let height = CGFloat(image.height)
-        let size = normalized % 180 == 0
-            ? CGSize(width: width, height: height)
-            : CGSize(width: height, height: width)
+        let size = CGSize(width: width, height: height).turned(by: normalized)
 
         guard let context = CGContext(
             data: nil,
@@ -215,6 +185,9 @@ enum PageRenderer {
     /// frame of the turned page.
     static func workingSpace(for image: CGImage) -> CGColorSpace {
         if let space = image.colorSpace, space.model == .rgb { return space }
-        return CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        return sRGB
     }
+
+    /// The colour space of every canvas the app makes itself.
+    static let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 }

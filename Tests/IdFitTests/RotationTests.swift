@@ -213,7 +213,7 @@ import UniformTypeIdentifiers
         await reopened.openFolder(folder)
         #expect(reopened.state.pages.count == 2)
 
-        reopened.removeMissingPages()
+        reopened.forgetMissingPages()
         #expect(reopened.state.pages.map(\.source.file) == ["b.jpg"])
         #expect(reopened.missingSources.isEmpty)
 
@@ -221,26 +221,24 @@ import UniformTypeIdentifiers
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("b.jpg").path))
     }
 
-    @Test func removingASinglePageNeverDeletesItsFile() async throws {
+    /// Forgetting is for pages whose files are gone; one whose file is there
+    /// leaves the document by being deleted, which an apply carries out.
+    @Test func aPageWhoseFileIsThereIsNotForgotten() async throws {
         let folder = try makeFolder(files: ["a.jpg", "b.jpg"])
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let store = DocumentStore()
         await store.openFolder(folder)
-        store.removePage(id: store.state.pages[0].id)
+        store.forgetMissingPages([store.state.pages[0].id])
 
-        #expect(store.state.pages.map(\.source.file) == ["b.jpg"])
-        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("a.jpg").path))
+        #expect(store.state.pages.map(\.source.file) == ["a.jpg", "b.jpg"])
     }
 
-    @Test func removedPageComesBackOnReopenWhenItsFileIsStillThere() async throws {
+    @Test func aPageTheDocumentLacksComesBackWhenItsFileIsThere() async throws {
         let folder = try makeFolder(files: ["a.jpg", "b.jpg"])
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        let store = DocumentStore()
-        await store.openFolder(folder)
-        store.removePage(id: store.state.pages[0].id)
-        store.saveDocument()
+        try StateStore.save(ProjectState(pages: [Page(source: SourceRef(file: "b.jpg", pdfPage: nil))]), to: folder)
 
         // Reconciliation re-adds it, because the folder is the source of truth.
         let reopened = DocumentStore()

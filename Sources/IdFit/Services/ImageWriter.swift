@@ -29,19 +29,14 @@ enum ImageWriter {
     }
 
     /// Keeps the source's resolution and colour metadata, and clears the EXIF
-    /// orientation because the pixels being written are already upright.
+    /// orientation because the pixels being written are already upright. The
+    /// source may be the destination itself.
     static func write(
         _ image: CGImage,
         to destination: URL,
         type: UTType,
         inheritingMetadataFrom source: URL?
     ) throws {
-        guard let output = CGImageDestinationCreateWithURL(
-            destination as CFURL, type.identifier as CFString, 1, nil
-        ) else {
-            throw WriteError.unsupportedFormat(destination.lastPathComponent)
-        }
-
         var properties: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: lossyQuality]
         if let source,
            let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
@@ -54,9 +49,16 @@ enum ImageWriter {
             properties[kCGImagePropertyOrientation] = 1
         }
 
-        CGImageDestinationAddImage(output, image, properties as CFDictionary)
-        guard CGImageDestinationFinalize(output) else {
-            throw WriteError.encodingFailed(destination.lastPathComponent)
+        try AtomicFile.write(to: destination) { temporary in
+            guard let output = CGImageDestinationCreateWithURL(
+                temporary as CFURL, type.identifier as CFString, 1, nil
+            ) else {
+                throw WriteError.unsupportedFormat(destination.lastPathComponent)
+            }
+            CGImageDestinationAddImage(output, image, properties as CFDictionary)
+            guard CGImageDestinationFinalize(output) else {
+                throw WriteError.encodingFailed(destination.lastPathComponent)
+            }
         }
     }
 

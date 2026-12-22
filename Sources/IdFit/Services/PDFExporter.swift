@@ -4,40 +4,6 @@ import ImageIO
 
 /// Composes the pages, in order and with their crops applied, into one PDF.
 enum PDFExporter {
-    enum Paper: String, CaseIterable, Identifiable, Sendable {
-        case a4
-        case usLetter
-        case fitContent
-
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .a4: "A4"
-            case .usLetter: "US Letter"
-            case .fitContent: "Fit to content"
-            }
-        }
-
-        var detail: String {
-            switch self {
-            case .a4, .usLetter:
-                "Every page uses the same paper size; orientation follows the crop."
-            case .fitContent:
-                "Pages match the cropped scan exactly, with no margins."
-            }
-        }
-
-        /// Portrait dimensions in points; nil means "follow the content".
-        var portraitSize: CGSize? {
-            switch self {
-            case .a4: CGSize(width: 595.276, height: 841.89)
-            case .usLetter: CGSize(width: 612, height: 792)
-            case .fitContent: nil
-            }
-        }
-    }
-
     struct Result: Sendable {
         var exportedPages: Int
         var skippedPages: [String]
@@ -46,60 +12,67 @@ enum PDFExporter {
     enum ExportError: LocalizedError {
         case noPages
         case cannotCreateFile
+        case unreadablePages([String])
 
         var errorDescription: String? {
             switch self {
             case .noPages: "There is nothing to export."
             case .cannotCreateFile: "The PDF file could not be created at that location."
+            case .unreadablePages(let names): "Some pages could not be read: \(names.joined(separator: ", "))."
             }
         }
     }
 
     /// Writes the PDF. Pages whose source file is missing are skipped and
-    /// reported rather than aborting the whole export.
+    /// reported rather than aborting the whole export — unless every page is
+    /// required, as when the pages are about to be deleted on the strength of
+    /// this file. A PDF that cannot be made leaves the destination as it was.
     static func export(
         pages: [Page],
         folder: URL,
         to destination: URL,
-        paper: Paper
+        paper: PaperSize,
+        requiringEveryPage: Bool = false
     ) throws -> Result {
         guard !pages.isEmpty else { throw ExportError.noPages }
-        guard let context = CGContext(destination as CFURL, mediaBox: nil, nil) else {
-            throw ExportError.cannotCreateFile
-        }
+        var result = Result(exportedPages: 0, skippedPages: [])
 
-        var exported = 0
-        var skipped: [String] = []
-
-        for page in pages {
-            guard let content = PageRenderer.content(
-                for: page, in: folder, outputRatio: page.outputRatio
-            ) else {
-                skipped.append(page.source.displayName)
-                continue
+        try AtomicFile.write(to: destination) { temporary in
+            guard let context = CGContext(temporary as CFURL, mediaBox: nil, nil) else {
+                throw ExportError.cannotCreateFile
             }
-
-            let contentSize = content.size
-            guard contentSize.width > 0, contentSize.height > 0 else {
-                skipped.append(page.source.displayName)
-                continue
+            for page in pages {
+                // Full-size pixels of one page at a time: a folder of scans
+                // does not fit in memory all at once.
+                let drawn = autoreleasepool { draw(page, folder: folder, paper: paper, context: context) }
+                if drawn {
+                    result.exportedPages += 1
+                } else {
+                    result.skippedPages.append(page.source.displayName)
+                }
             }
+            context.closePDF()
 
-            let pageSize = self.pageSize(for: content, page: page, folder: folder, paper: paper)
-            var mediaBox = CGRect(origin: .zero, size: pageSize)
-            context.beginPage(mediaBox: &mediaBox)
-            draw(content, in: fittedRect(aspect: contentSize.width / contentSize.height, in: pageSize), context: context)
-            context.endPage()
-            exported += 1
+            guard result.exportedPages > 0 else { throw ExportError.noPages }
+            guard !requiringEveryPage || result.skippedPages.isEmpty else {
+                throw ExportError.unreadablePages(result.skippedPages)
+            }
         }
+        return result
+    }
 
-        context.closePDF()
+    /// Adds one page to the PDF. Answers false for a page that cannot be drawn.
+    private static func draw(_ page: Page, folder: URL, paper: PaperSize, context: CGContext) -> Bool {
+        guard let content = PageRenderer.content(for: page, in: folder) else { return false }
+        let size = content.size
+        guard size.width > 0, size.height > 0 else { return false }
 
-        if exported == 0 {
-            try? FileManager.default.removeItem(at: destination)
-            throw ExportError.noPages
-        }
-        return Result(exportedPages: exported, skippedPages: skipped)
+        let pageSize = pageSize(for: content, page: page, folder: folder, paper: paper)
+        var mediaBox = CGRect(origin: .zero, size: pageSize)
+        context.beginPage(mediaBox: &mediaBox)
+        draw(content, in: fittedRect(aspect: size.width / size.height, in: pageSize), context: context)
+        context.endPage()
+        return true
     }
 
     // MARK: - Layout
@@ -108,7 +81,7 @@ enum PDFExporter {
         for content: PageRenderer.Content,
         page: Page,
         folder: URL,
-        paper: Paper
+        paper: PaperSize
     ) -> CGSize {
         let contentSize = content.size
 
@@ -160,9 +133,7 @@ enum PDFExporter {
             // Work in the rotated view of the page, so the crop, the page and
             // `rect` all share one coordinate system.
             let turned = CropGeometry.rotated(crop, by: rotation)
-            let fullTurned = ((rotation % 360) + 360) % 360 % 180 == 0
-                ? displayed
-                : CGSize(width: displayed.height, height: displayed.width)
+            let fullTurned = displayed.turned(by: rotation)
             guard turned.width > 0, turned.height > 0 else { return }
 
             // Scale the whole page up so that just the cropped window fills
@@ -192,12 +163,5 @@ enum PDFExporter {
             context.drawPDFPage(pdfPage)
             context.restoreGState()
         }
-    }
-}
-
-extension SourceRef {
-    /// Human-readable name for messages, e.g. "scans.pdf (page 3)".
-    var displayName: String {
-        pdfPage.map { "\(file) (page \($0 + 1))" } ?? file
     }
 }

@@ -113,7 +113,7 @@ struct DocumentQuad: Codable, Equatable, Hashable, Sendable {
     }
 
     /// How far from a true rectangle this shape is, as a fraction of the
-    /// source. Used to leave already-straight scans alone.
+    /// source.
     var skew: Double {
         let box = boundingCrop
         let square = DocumentQuad(box)
@@ -122,9 +122,13 @@ struct DocumentQuad: Codable, Equatable, Hashable, Sendable {
             .max() ?? 0
     }
 
+    /// Whether straightening this shape is worth it: warping a scan that is
+    /// already square only risks blurring it through resampling.
+    var isAskew: Bool { skew > 0.002 }
+
     /// The proportions the document itself has, as its own corners describe
-    /// them. Without a format shared by the whole document this is the only
-    /// thing that says what shape a straightened page should come out.
+    /// them. On a page with no format this is the only thing that
+    /// says what shape a straightened page should come out.
     func naturalAspect(sourceSize: CGSize) -> Double? {
         let size = rectifiedSize(sourceSize: sourceSize)
         guard size.width > 0, size.height > 0 else { return nil }

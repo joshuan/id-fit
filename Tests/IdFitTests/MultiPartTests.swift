@@ -191,7 +191,7 @@ import Testing
         store.setPartCount(count, forPageID: id)
         for region in Self.regions.prefix(count).reversed() { store.addPart(region, forPageID: id) }
         store.setPartLayout(.horizontal, forPageID: id)
-        let expected = try #require(PageRenderer.image(for: store.state.pages[0], in: folder, outputRatio: nil))
+        let expected = try #require(PageRenderer.image(for: store.state.pages[0], in: folder))
         store.saveDocument()
 
         await store.applyToOriginals(makeBackup: true)
@@ -203,7 +203,7 @@ import Testing
         #expect(result.createdFiles.isEmpty)
         #expect(result.newSources.isEmpty)
         #expect(store.state.pages[0].source.file == name)
-        #expect(!OriginalsWriter.isEdited(store.state.pages[0]))
+        #expect(!store.state.pages[0].isEdited)
         #expect(store.state.retainedSources.isEmpty)
         let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil))
         #expect(CGImageSourceGetType(source) as String? == type.identifier)
@@ -287,7 +287,7 @@ import Testing
         let source = SourceRef(file: "scan.pdf", pdfPage: 1)
         let page = Page(source: source, rotation: rotation,
                         composition: PartComposition(regions: Self.regions, layout: layout, partCount: 4))
-        let expected = try #require(PageRenderer.image(for: page, in: folder, outputRatio: nil))
+        let expected = try #require(PageRenderer.image(for: page, in: folder))
         let sourceImage = try #require(ThumbnailProvider.shared.renderedImage(for: source, in: folder,
                                                                               maxPixel: PageRenderer.pdfRasterSize))
         let result = try OriginalsWriter.apply(pages: [page], folder: folder, makeBackup: true)

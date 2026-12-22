@@ -42,11 +42,11 @@ import Testing
         let folder = try makeFolder(files: ["a.jpg", "b.jpg"])
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        let store = DocumentStore()
+        let store = DocumentStore(autosaveDelay: .zero)
         await store.openFolder(folder)
         store.movePage(id: store.state.pages[1].id, toIndex: 0)
-        // Longer than the autosave debounce, which must not fire here.
-        try await Task.sleep(for: .milliseconds(900))
+        // Time enough for an autosave, which must not happen here.
+        try await Task.sleep(for: .milliseconds(50))
 
         #expect(try names(in: folder) == ["a.jpg", "b.jpg"])
         #expect(store.hasUnsavedChanges)
@@ -106,14 +106,18 @@ import Testing
         let folder = try makeFolder(files: ["a.jpg", "b.jpg"])
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        let store = DocumentStore()
+        let store = DocumentStore(autosaveDelay: .milliseconds(10))
         await store.openFolder(folder)
         // Once the folder has a document, edits keep it up to date by
         // themselves — that is what this checks.
         store.saveDocument()
         store.movePage(id: store.state.pages[1].id, toIndex: 0)
 
-        try await Task.sleep(for: .milliseconds(900))
+        // Waited for rather than slept through: a busy machine takes its time.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while store.hasUnsavedChanges, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
 
         #expect(!store.hasUnsavedChanges)
         let onDisk = try StateStore.load(from: folder)

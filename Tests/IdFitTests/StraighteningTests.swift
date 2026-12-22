@@ -140,7 +140,7 @@ import UniformTypeIdentifiers
     @Test func skewMeasuresHowFarFromSquareAQuadIs() {
         let square = DocumentQuad(CropRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8))
         #expect(square.skew < 0.0001)
-        #expect(tilted.skew > PerspectiveCorrector.negligibleSkew)
+        #expect(tilted.isAskew)
     }
 
     @Test func aQuadKnowsTheBoxAroundIt() {

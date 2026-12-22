@@ -235,7 +235,7 @@ import UniformTypeIdentifiers
         #expect(try Data(contentsOf: folder.appendingPathComponent("b.png")) == untouched)
         #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent(".id-fit-originals/b.png").path))
         for page in store.state.pages where ids.contains(page.id) {
-            #expect(!OriginalsWriter.isEdited(page))
+            #expect(!page.isEdited)
             #expect(store.sourceSizes[page.source] == CGSize(width: 400, height: 300))
             #expect(isRed(try colour(of: folder.appendingPathComponent(page.source.file), atRelativeY: 0.5)))
         }
@@ -265,7 +265,7 @@ import UniformTypeIdentifiers
         #expect(store.state.pages[0].source.file == "scan-2.png")
         #expect(isRed(try colour(of: folder.appendingPathComponent("scan-2.png"), atRelativeY: 0.5)))
         #expect(try #require(store.lastApplyResult).appliedPageIDs == [first])
-        #expect(!OriginalsWriter.isEdited(store.state.pages[0]))
+        #expect(!store.state.pages[0].isEdited)
     }
 
     @Test func selectingOnePDFPageDoesNotApplyOtherPagesPendingEdits() async throws {
@@ -321,13 +321,13 @@ import UniformTypeIdentifiers
         store.setTilt(3, forPageID: id)
         store.toggleStraightening(forPageID: id)
         store.resetPage(forPageID: id)
-        #expect(!OriginalsWriter.isEdited(store.state.pages[0]))
+        #expect(!store.state.pages[0].isEdited)
         #expect((store.state.pages[0]).outputRatio == nil)
         store.saveDocument()
 
         let reopened = DocumentStore()
         await reopened.openFolder(folder)
-        #expect(!OriginalsWriter.isEdited(reopened.state.pages[0]))
+        #expect(!reopened.state.pages[0].isEdited)
         // Reset gives up the page's format with the rest of its framing.
         #expect(reopened.state.pages[0].aspectRatio == nil)
         await reopened.applyToOriginals(makeBackup: true)

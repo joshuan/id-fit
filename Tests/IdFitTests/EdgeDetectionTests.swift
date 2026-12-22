@@ -139,7 +139,7 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         #expect(!store.isDetectingEdges)
-        #expect(store.state.pages.allSatisfy { !$0.autoDetected && !OriginalsWriter.isEdited($0) })
+        #expect(store.state.pages.allSatisfy { !$0.autoDetected && !$0.isEdited })
         // Suggestions start only when the user requests them.
         await store.redetectEdgesOnAllPages()
 
@@ -311,9 +311,7 @@ import UniformTypeIdentifiers
 
         let reopened = DocumentStore()
         await reopened.openFolder(folder)
-        // Give any stray background pass a chance to misbehave.
-        try await Task.sleep(for: .milliseconds(600))
-
+        #expect(!reopened.isDetectingEdges)
         #expect(reopened.state.sharedFormat == nil)
         #expect(reopened.state.pages[0].crop == nil)
     }
@@ -338,7 +336,7 @@ import UniformTypeIdentifiers
         let late = try #require(reopened.state.pages.first { $0.source.file == "b.png" })
         #expect(!late.autoDetected)
         #expect(!reopened.isDetectingEdges)
-        #expect(!OriginalsWriter.isEdited(late))
+        #expect(!late.isEdited)
 
         await reopened.redetectEdges(forPageIDs: [late.id])
         let updated = try #require(reopened.state.pages.first { $0.source.file == "b.png" })
@@ -357,11 +355,9 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let pages = store.state.pages
-        // Allow a stray background task a chance to start.
-        try await Task.sleep(for: .milliseconds(100))
         #expect(!store.isDetectingEdges)
         #expect(store.state.pages == pages)
-        #expect(pages.allSatisfy { !$0.autoDetected && !OriginalsWriter.isEdited($0) })
+        #expect(pages.allSatisfy { !$0.autoDetected && !$0.isEdited })
         #expect(try Data(contentsOf: file) == original)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["a.png"])
     }
@@ -396,13 +392,15 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let id = store.state.pages[0].id
-        let task = Task { await store.redetectEdgesOnAllPages() }
-        await Task.yield()
-        #expect(store.isDetectingEdges)
-        store.resetPage(forPageID: id)
-        await task.value
+        var wasInFlight = false
+        once({ store.isDetectingEdges }) {
+            wasInFlight = store.isDetectingEdges
+            store.resetPage(forPageID: id)
+        }
+        await store.redetectEdgesOnAllPages()
 
-        #expect(!OriginalsWriter.isEdited(store.state.pages[0]))
+        #expect(wasInFlight)
+        #expect(!store.state.pages[0].isEdited)
         #expect(store.state.pages[1].crop != nil)
         // Cached corners must be gone too.
         store.setStraightenByDefault(true)

@@ -5,6 +5,14 @@ import PDFKit
 enum FolderScanner {
     static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "tif", "tiff", "heic"]
 
+    /// The folder a file or folder stands for: itself, or the one a file is in.
+    /// Nil when there is nothing there.
+    static func folder(for url: URL) -> URL? {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return nil }
+        return isDirectory.boolValue ? url : url.deletingLastPathComponent()
+    }
+
     /// Scans the top level of the folder (subfolders are ignored so that e.g.
     /// our own export folders never get picked up as pages) and expands each
     /// PDF into one `SourceRef` per page. Files are ordered with Finder-like
@@ -25,10 +33,9 @@ enum FolderScanner {
 
         var refs: [SourceRef] = []
         for url in files {
-            let ext = url.pathExtension.lowercased()
-            if imageExtensions.contains(ext) {
+            if imageExtensions.contains(url.pathExtension.lowercased()) {
                 refs.append(SourceRef(file: url.lastPathComponent))
-            } else if ext == "pdf" {
+            } else if url.isPDF {
                 guard let document = PDFDocument(url: url) else { continue }
                 for index in 0..<document.pageCount {
                     refs.append(SourceRef(file: url.lastPathComponent, pdfPage: index))

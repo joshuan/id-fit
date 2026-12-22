@@ -8,7 +8,14 @@ import PDFKit
 final class ThumbnailProvider: @unchecked Sendable {
     static let shared = ThumbnailProvider()
 
-    private let cache = NSCache<NSString, CGImage>()
+    /// Bounded by the bytes the pictures take: a PDF page rasterized for a warp
+    /// is some fifty megabytes, and a document of a hundred of them would
+    /// otherwise stay in memory whole.
+    private let cache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.totalCostLimit = 512 * 1024 * 1024
+        return cache
+    }()
 
     /// Call after source files change on disk.
     func invalidate() {
@@ -27,12 +34,12 @@ final class ThumbnailProvider: @unchecked Sendable {
         let key = SourceCacheKey.make(for: ref, in: folder, variant: "\(Int(maxPixel))")
         if let cached = cache.object(forKey: key) { return cached }
 
-        let url = folder.appendingPathComponent(ref.file)
-        let image = url.pathExtension.lowercased() == "pdf"
+        let url = ref.url(in: folder)
+        let image = url.isPDF
             ? Self.pdfThumbnail(url: url, pageIndex: ref.pdfPage ?? 0, maxPixel: maxPixel)
             : Self.imageThumbnail(url: url, maxPixel: maxPixel)
 
-        if let image { cache.setObject(image, forKey: key) }
+        if let image { cache.setObject(image, forKey: key, cost: image.bytesPerRow * image.height) }
         return image
     }
 

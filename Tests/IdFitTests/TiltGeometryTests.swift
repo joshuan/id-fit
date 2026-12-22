@@ -136,8 +136,8 @@ import Testing
         // plainly only lying askew would be refused a tilt altogether.
         let square = CGSize(width: 1000, height: 1000)
         let sheared = try #require(TiltGeometry.lean(of: quad, sourceSize: square))
-        #expect(sheared.spread > DocumentEdgeDetector.maximumEdgeSpread)
-        #expect(DocumentEdgeDetector.tiltProposal(for: quad, sourceSize: square) == nil)
+        #expect(sheared.spread > DetectedDocument.maximumEdgeSpread)
+        #expect(DetectedDocument.tiltProposal(for: quad, sourceSize: square) == nil)
     }
 
     /// The sign is the one thing this cannot get wrong: a tilt measured back
@@ -183,7 +183,7 @@ import Testing
     @Test func aRectangleLyingAskewIsOfferedTheTurnThatUprightsIt() throws {
         let size = CGSize(width: 1200, height: 1600)
         let quad = askew(CGRect(x: 240, y: 240, width: 720, height: 1120), by: 3, sourceSize: size)
-        let proposal = try #require(DocumentEdgeDetector.tiltProposal(for: quad, sourceSize: size))
+        let proposal = try #require(DetectedDocument.tiltProposal(for: quad, sourceSize: size))
 
         #expect(abs(proposal.tilt - -3) < 1e-9)
         // And the crop is the document's own rectangle, where it sits once the
@@ -206,9 +206,9 @@ import Testing
         )
         #expect(
             try #require(TiltGeometry.lean(of: quad, sourceSize: size)).spread
-                > DocumentEdgeDetector.maximumEdgeSpread
+                > DetectedDocument.maximumEdgeSpread
         )
-        #expect(DocumentEdgeDetector.tiltProposal(for: quad, sourceSize: size) == nil)
+        #expect(DetectedDocument.tiltProposal(for: quad, sourceSize: size) == nil)
 
         // A page lying askew is well inside the threshold, so the two cases
         // are told apart with room to spare.
@@ -219,14 +219,14 @@ import Testing
     @Test func aLeanTooFineToStoreIsLeftAsItIs() {
         let size = CGSize(width: 1000, height: 1200)
         let rect = CGRect(x: 200, y: 200, width: 600, height: 800)
-        #expect(DocumentEdgeDetector.tiltProposal(
+        #expect(DetectedDocument.tiltProposal(
             for: askew(rect, by: 0.1, sourceSize: size), sourceSize: size
         ) == nil)
-        #expect(DocumentEdgeDetector.tiltProposal(
+        #expect(DetectedDocument.tiltProposal(
             for: askew(rect, by: 0, sourceSize: size), sourceSize: size
         ) == nil)
         // One step is enough to be worth turning.
-        #expect(DocumentEdgeDetector.tiltProposal(
+        #expect(DetectedDocument.tiltProposal(
             for: askew(rect, by: 0.25, sourceSize: size), sourceSize: size
         )?.tilt == -0.2)
     }
@@ -236,7 +236,7 @@ import Testing
     @Test func aLeanBeyondTheLimitIsClamped() throws {
         let size = CGSize(width: 1000, height: 1000)
         let quad = askew(CGRect(x: 400, y: 400, width: 200, height: 200), by: 60, sourceSize: size)
-        #expect(try #require(DocumentEdgeDetector.tiltProposal(for: quad, sourceSize: size)).tilt == -45)
+        #expect(try #require(DetectedDocument.tiltProposal(for: quad, sourceSize: size)).tilt == -45)
     }
 
     // MARK: - Fitting

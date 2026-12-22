@@ -22,9 +22,9 @@ final class SourceGeometry: @unchecked Sendable {
         let key = SourceCacheKey.make(for: ref, in: folder)
         if let cached = cache.object(forKey: key) { return cached.sizeValue }
 
-        let url = folder.appendingPathComponent(ref.file)
+        let url = ref.url(in: folder)
         let size: CGSize?
-        if url.pathExtension.lowercased() == "pdf" {
+        if url.isPDF {
             size = Self.pdfPageSize(url: url, pageIndex: ref.pdfPage ?? 0)
         } else {
             size = Self.imageSize(url: url)
@@ -41,8 +41,8 @@ final class SourceGeometry: @unchecked Sendable {
     /// resolution metadata are assumed to be 300 dpi, the usual scanner
     /// default; PDF content is already in points.
     func dpi(for ref: SourceRef, in folder: URL) -> Double {
-        let url = folder.appendingPathComponent(ref.file)
-        guard url.pathExtension.lowercased() != "pdf" else { return 72 }
+        let url = ref.url(in: folder)
+        guard !url.isPDF else { return 72 }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let dpi = properties[kCGImagePropertyDPIWidth] as? Double,
@@ -72,9 +72,6 @@ final class SourceGeometry: @unchecked Sendable {
         // The crop box is what viewers show, and it is how a crop applied to
         // the original file is recorded — so it, not the media box, defines
         // the page as the user sees it.
-        let bounds = page.bounds(for: .cropBox)
-        return page.rotation % 180 == 0
-            ? bounds.size
-            : CGSize(width: bounds.height, height: bounds.width)
+        return page.bounds(for: .cropBox).size.turned(by: page.rotation)
     }
 }

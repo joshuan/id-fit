@@ -34,12 +34,12 @@ struct PageThumbnailKey: Hashable {
     let composition: PartComposition?
     let outputRatio: Double?
 
-    init(_ page: Page, outputRatio: Double? = nil, sourceRevision: Int = 0) {
+    init(_ page: Page, sourceRevision: Int = 0) {
         self.preview = PagePreviewKey(page, sourceRevision: sourceRevision)
         self.quad = page.quad
         self.tilt = page.tilt
         self.tiltedCrop = page.tilt == 0 ? nil : page.crop
         self.composition = page.composition
-        self.outputRatio = outputRatio
+        self.outputRatio = page.outputRatio
     }
 }

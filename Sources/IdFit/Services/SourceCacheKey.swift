@@ -8,7 +8,7 @@ import Foundation
 /// served from a stale cache.
 enum SourceCacheKey {
     static func make(for ref: SourceRef, in folder: URL, variant: String = "") -> NSString {
-        let url = folder.appendingPathComponent(ref.file)
+        let url = ref.url(in: folder)
         let stamp: String
         if let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]) {
             let modified = values.contentModificationDate?.timeIntervalSince1970 ?? 0

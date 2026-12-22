@@ -22,7 +22,7 @@ struct PartComposition: Codable, Equatable, Hashable, Sendable {
     let partCount: Int
 
     init(regions: [DocumentQuad] = [], layout: Layout = .vertical, partCount: Int = 2) {
-        self.partCount = min(max(partCount, 2), 4)
+        self.partCount = min(max(partCount, Self.supportedCounts.lowerBound), Self.supportedCounts.upperBound)
         self.regions = Array(regions.prefix(self.partCount))
         self.layout = layout
     }
@@ -41,6 +41,21 @@ struct PartComposition: Codable, Equatable, Hashable, Sendable {
     }
 
     var isComplete: Bool { regions.count == partCount }
+
+    /// Draws the next part, while there is one left to draw.
+    mutating func add(_ region: DocumentQuad) {
+        let region = region.clampedToUnitSquare()
+        guard regions.count < partCount, region.isConvex else { return }
+        regions.append(region)
+    }
+
+    /// Redraws one part. Corners that cross describe no sheet and are not
+    /// taken.
+    mutating func replacePart(at index: Int, with region: DocumentQuad) {
+        let region = region.clampedToUnitSquare()
+        guard regions.indices.contains(index), region.isConvex else { return }
+        regions[index] = region
+    }
 
     mutating func cycleOrder() {
         guard regions.count > 1 else { return }

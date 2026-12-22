@@ -39,6 +39,20 @@ enum EditorHint: String, CaseIterable, Sendable {
         }
     }
 
+    /// What to say about this page, of what has not been said before.
+    static func next(for page: Page, read: Set<EditorHint>) -> EditorHint? {
+        candidates(for: page).first { !read.contains($0) }
+    }
+
+    private static func candidates(for page: Page) -> [EditorHint] {
+        if page.composition != nil { return [] }
+        if page.quad != nil { return [.straighten] }
+        if page.crop == nil { return [.drawCrop] }
+        // A framed page has two things to learn, one at a time; margins only
+        // where there is a format for them to make up.
+        return page.aspectRatio != nil && page.tilt == 0 ? [.perspective, .margins] : [.perspective]
+    }
+
     /// One defaults key for all of them, so a second window sees the same hint
     /// go quiet as the first.
     static let storageKey = "readEditorHints"

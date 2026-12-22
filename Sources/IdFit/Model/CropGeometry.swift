@@ -5,9 +5,8 @@ import Foundation
 /// the aspect ratio the user cares about is the ratio of the *exported*
 /// image in pixels — so every conversion needs the source's pixel size.
 enum CropGeometry {
-    enum Corner: Hashable, CaseIterable {
-        case topLeft, topRight, bottomLeft, bottomRight
-    }
+    /// A crop and a set of corners name theirs alike.
+    typealias Corner = DocumentQuad.Corner
 
     enum Edge: Hashable, CaseIterable {
         case top, bottom, left, right
@@ -20,14 +19,13 @@ enum CropGeometry {
     /// The width/height ratio the crop must have *in source pixels* to export
     /// at `outputRatio`. A page rotated by 90° swaps the two.
     static func sourceAspect(outputRatio: Double, rotation: Int) -> Double {
-        let normalized = ((rotation % 360) + 360) % 360
-        return normalized % 180 == 0 ? outputRatio : 1 / outputRatio
+        QuarterTurn.swapsSides(rotation) ? 1 / outputRatio : outputRatio
     }
 
     /// Maps a crop expressed on the unrotated source into the coordinates of
     /// the same source rotated clockwise by `degrees`.
     static func rotated(_ crop: CropRect, by degrees: Int) -> CropRect {
-        switch ((degrees % 360) + 360) % 360 {
+        switch QuarterTurn.normalized(degrees) {
         case 90:
             CropRect(x: 1 - crop.y - crop.height, y: crop.x, width: crop.height, height: crop.width)
         case 180:
@@ -41,11 +39,9 @@ enum CropGeometry {
 
     /// The width/height ratio this crop will actually produce once exported.
     static func exportedRatio(_ crop: CropRect, sourceSize: CGSize, rotation: Int = 0) -> Double {
-        let width = crop.width * sourceSize.width
-        let height = crop.height * sourceSize.height
-        guard width > 0, height > 0 else { return 0 }
-        let normalized = ((rotation % 360) + 360) % 360
-        return normalized % 180 == 0 ? width / height : height / width
+        let exported = pixelRect(crop, sourceSize: sourceSize).size.turned(by: rotation)
+        guard exported.width > 0, exported.height > 0 else { return 0 }
+        return exported.width / exported.height
     }
 
     /// Where a given corner of the crop sits, in source pixels.
@@ -177,7 +173,7 @@ enum CropGeometry {
         )
         rect.origin.x = min(max(rect.origin.x, 0), sourceSize.width - width)
         rect.origin.y = min(max(rect.origin.y, 0), sourceSize.height - height)
-        return cropRect(rect, sourceSize: sourceSize).clampedToUnitSquare()
+        return cropRect(rect, sourceSize: sourceSize)
     }
 
     /// Moves the crop by a delta given in source pixels, keeping it inside

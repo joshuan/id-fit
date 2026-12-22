@@ -536,7 +536,9 @@ import UniformTypeIdentifiers
         store.setCrop(CropRect(x: 0, y: 0, width: 1, height: 0.5), forPageID: store.state.pages[0].id)
         store.saveDocument()
         await store.applyToOriginals(makeBackup: false)
-        try await Task.sleep(for: .milliseconds(900))
+
+        // At once, not when an autosave comes round to it: a quit in between
+        // would leave a document asking for the crop a second time.
 
         #expect(!store.hasUnsavedChanges)
         #expect(try #require(try StateStore.load(from: folder)).pages[0].crop == nil)

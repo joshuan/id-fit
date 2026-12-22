@@ -179,10 +179,9 @@ import UniformTypeIdentifiers
         let store = DocumentStore()
         await store.openFolder(folder)
         let page = store.state.pages[0]
-        let target = try #require((page).outputRatio)
 
         let rendered = try #require(
-            PageRenderer.image(for: page, in: folder, outputRatio: target)
+            PageRenderer.image(for: page, in: folder)
         )
         let produced = Double(rendered.width) / Double(rendered.height)
         #expect(abs(produced - passport) < 0.02)

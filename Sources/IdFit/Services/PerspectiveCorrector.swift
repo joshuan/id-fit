@@ -12,10 +12,6 @@ enum PerspectiveCorrector {
     /// Shared because building a CIContext is expensive and it is thread-safe.
     private static let context = CIContext(options: [.useSoftwareRenderer: false])
 
-    /// A quad this close to a rectangle is left alone — straightening a scan
-    /// that is already square only risks blurring it through resampling.
-    static let negligibleSkew: Double = 0.002
-
     static func straighten(
         _ image: CGImage,
         quad: DocumentQuad,
