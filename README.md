@@ -44,6 +44,17 @@ Besides **File → Open Folder…** and dropping a folder on the window:
 - **From Finder** — right-click a folder and choose *Open With → ID Fit*, or *Services → Open Folder in ID Fit*.
 - **From a terminal** — choose *ID Fit → Install Command Line Tool…* once, then `idfit ~/Scans` (or `idfit .`). The command works whether or not the app is already running, and points at the app by bundle identifier, so moving or updating the app does not break it.
 
+## Preparing a folder with an AI agent
+
+[`skill/`](skill/SKILL.md) is a skill for coding agents such as Claude Code. The agent looks through the scans, works out order, crops, rotation and the rest, checks the outcome in pictures of its own, and writes it into the folder's `.idfit` document. It does not touch the scans: you open the folder in ID Fit, go through what it proposes, and press **Apply…** yourself.
+
+```sh
+git clone https://github.com/joshuan/id-fit.git
+ln -s "$PWD/id-fit/skill" ~/.claude/skills/id-fit
+```
+
+Link it rather than copying it: its tool is compiled from the app's sources beside it, which takes Xcode or its command line tools. The document format is described in [`skill/references/format.md`](skill/references/format.md).
+
 ## Requirements
 
 macOS 15 or later.
@@ -69,7 +80,7 @@ Xcode is required. The Xcode project itself is generated, so there is nothing to
 ```sh
 make build     # generate the project and build Debug
 make run       # build and launch
-make check     # lint and run the unit tests — what CI does
+make check     # lint, unit tests and the agents' skill — what CI does
 make format    # let swift-format tidy the sources
 make package   # Release build, ad-hoc signed, into dist/
 ```

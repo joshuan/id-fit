@@ -14,7 +14,7 @@ CODESIGN_FLAGS ?= --options runtime
 XCODEBUILD := xcodebuild -project IdFit.xcodeproj -scheme IdFit -derivedDataPath build
 SWIFT_FORMAT := xcrun swift-format
 
-.PHONY: gen build run test format lint check icon package clean
+.PHONY: gen build run test skill format lint check icon package clean
 
 gen:
 	xcodegen generate
@@ -32,16 +32,20 @@ test: gen
 	$(XCODEBUILD) -destination "platform=macOS,arch=$(shell uname -m)" \
 		-collect-test-diagnostics never SWIFT_TREAT_WARNINGS_AS_ERRORS=YES test
 
+# The agents' skill compiles the app's Model and Services into a tool of its own.
+skill:
+	skill/scripts/test.sh
+
 format:
-	$(SWIFT_FORMAT) format --in-place --recursive --parallel Sources Tests Tools
+	$(SWIFT_FORMAT) format --in-place --recursive --parallel Sources Tests Tools skill
 
 # Style, and the borders between the layers (see Tools/check-layers.sh).
 lint:
-	$(SWIFT_FORMAT) lint --strict --recursive --parallel Sources Tests Tools
+	$(SWIFT_FORMAT) lint --strict --recursive --parallel Sources Tests Tools skill
 	Tools/check-layers.sh
 
 # What has to pass before a push. CI runs the same.
-check: lint test
+check: lint test skill
 
 # Regenerates the app icon; only needed when the artwork changes.
 icon:

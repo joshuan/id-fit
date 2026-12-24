@@ -1,0 +1,38 @@
+#!/bin/sh
+# Runs the skill's tool, building it first when the sources have changed.
+#
+# The tool is compiled together with the app's own Model and Services, so it
+# reads, frames and draws pages exactly as the app does. That needs the whole
+# repository around this folder, and Xcode or its command line tools.
+set -eu
+
+skill=$(cd "$(dirname "$0")/.." && pwd -P)
+app="$skill/../Sources/IdFit"
+if [ ! -d "$app/Model" ]; then
+    echo "error: the app's sources are not beside this skill; link the skill from a clone of id-fit, do not copy it" >&2
+    exit 1
+fi
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d /Applications/Xcode.app/Contents/Developer ]; then
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+
+key=$(cat "$skill"/tool/*.swift "$app"/Model/*.swift "$app"/Services/*.swift "$0" | shasum -a 256 | cut -c1-16)
+cache="${IDFIT_SKILL_CACHE:-$HOME/Library/Caches/net.shershnev.id-fit.skill}"
+binary="$cache/idfit-$key"
+
+if [ ! -x "$binary" ]; then
+    echo "building the tool, once per version…" >&2
+    mkdir -p "$cache"
+    building=$(mktemp -d "$cache/building.XXXXXX")
+    trap 'rm -rf "$building"' EXIT
+    xcrun swiftc -O -whole-module-optimization -swift-version 6 -warnings-as-errors -parse-as-library \
+        -target "$(uname -m)-apple-macosx15.0" -module-name IdFitSkill \
+        -o "$building/idfit" "$skill"/tool/*.swift "$app"/Model/*.swift "$app"/Services/*.swift
+    # Earlier versions have no further use.
+    find "$cache" -maxdepth 1 -name 'idfit-*' -delete
+    mv "$building/idfit" "$binary"
+    rm -rf "$building"
+    trap - EXIT
+fi
+
+exec "$binary" "$@"
