@@ -8,6 +8,8 @@ struct EditorCanvas: View {
     let targets: [UUID]
     @Binding var zoom: CGFloat
     @Binding var ordering: PartOrdering
+    /// Shows the page as it will come out in place of the canvas it is framed on.
+    let showsResult: Bool
 
     @State private var preview: Preview?
 
@@ -23,22 +25,26 @@ struct EditorCanvas: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(white: 0.18), Color(white: 0.10)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            CanvasSurface()
             ZoomableCanvas(zoom: $zoom) {
                 // The margins grow with the page, so zooming is a pure scale
                 // and the spot under the pointer stays put.
                 content
-                    .padding(.trailing, 176 * zoom)
-                    .padding(24 * zoom)
+                    .padding(margins)
+                    // Over the canvas rather than instead of it: a drag under
+                    // way would lose its end with the canvas, and its result
+                    // is worth watching.
+                    .overlay {
+                        if showsResult {
+                            ResultCanvas(store: store, page: page, margins: margins)
+                                .id(page.id)
+                        }
+                    }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {
-            if image != nil { EditorHintCapsule(page: page) }
+            if image != nil, !showsResult { EditorHintCapsule(page: page) }
         }
         .overlay(alignment: .topTrailing) { result }
         .overlay(alignment: .top) { EditorStatus(store: store, page: page, targets: targets) }
@@ -48,6 +54,10 @@ struct EditorCanvas: View {
         // notice — has to be drawn for a dark background.
         .environment(\.colorScheme, .dark)
         .task(id: previewKey) { await loadPreview() }
+    }
+
+    private var margins: EdgeInsets {
+        EdgeInsets(top: 24 * zoom, leading: 24 * zoom, bottom: 24 * zoom, trailing: 200 * zoom)
     }
 
     private var result: some View {
@@ -137,5 +147,16 @@ struct EditorCanvas: View {
         else { return }
         // Rotated once here rather than on every redraw.
         preview = Preview(key: key, image: PageRenderer.rotate(image, by: rotation))
+    }
+}
+
+/// The dark surface pages lie on.
+struct CanvasSurface: View {
+    var body: some View {
+        LinearGradient(
+            colors: [Color(white: 0.18), Color(white: 0.10)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }

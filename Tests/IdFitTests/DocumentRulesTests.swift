@@ -70,11 +70,13 @@ import Testing
         #expect(EditorHint.next(for: page, read: []) == .drawCrop)
         page.crop = .whole
         #expect(EditorHint.next(for: page, read: []) == .perspective)
-        #expect(EditorHint.next(for: page, read: [.perspective]) == nil)
+        #expect(EditorHint.next(for: page, read: [.perspective]) == .result)
+        #expect(EditorHint.next(for: page, read: [.perspective, .result]) == nil)
         page.aspectRatio = AspectRatio(width: 210, height: 297)
         #expect(EditorHint.next(for: page, read: [.perspective]) == .margins)
         page.quad = DocumentQuad(.whole)
         #expect(EditorHint.next(for: page, read: []) == .straighten)
+        #expect(EditorHint.next(for: page, read: [.straighten]) == .result)
     }
 
     @Test func thingsAreCountedInWords() {

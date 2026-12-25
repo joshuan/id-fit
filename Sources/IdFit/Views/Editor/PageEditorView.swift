@@ -23,6 +23,8 @@ struct PageEditorView: View {
     static let zoomRange: ClosedRange<CGFloat> = 1...4
 
     @State private var ordering = PartOrdering()
+    /// Space is held: the page is shown as it will come out.
+    @State private var showsResult = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,7 +34,8 @@ struct PageEditorView: View {
                 CompositionBar(store: store, pageID: page.id, composition: composition, ordering: ordering)
                 Divider()
             }
-            EditorCanvas(store: store, page: page, targets: targets, zoom: $zoom, ordering: $ordering)
+            EditorCanvas(
+                store: store, page: page, targets: targets, zoom: $zoom, ordering: $ordering, showsResult: showsResult)
             Divider()
             if page.quad == nil, page.composition == nil {
                 TiltBar(store: store, page: page, targets: targets)
@@ -41,11 +44,19 @@ struct PageEditorView: View {
             PageFilmstrip(store: store, selection: $selection)
         }
         .background {
-            PartOrderKeyMonitor(
+            HeldKeyMonitor(
+                key: .c,
                 enabled: page.composition != nil && !store.isBusy,
                 onPress: { ordering.begin() },
                 onRelease: { if ordering.end() { store.cyclePartOrder(forPageID: page.id) } },
                 onCancel: { ordering = PartOrdering() }
+            )
+            HeldKeyMonitor(
+                key: .space,
+                enabled: !page.isUnfinished && !store.isBusy,
+                onPress: { showsResult = true },
+                onRelease: { showsResult = false },
+                onCancel: { showsResult = false }
             )
         }
         // Another page, or other parts on it: slots given out so far mean

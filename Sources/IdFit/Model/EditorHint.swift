@@ -16,6 +16,8 @@ enum EditorHint: String, CaseIterable, Sendable {
     case perspective
     /// A page with a format can be given white margin past its scan with ⌥.
     case margins
+    /// A framed page can be seen as it will come out while Space is held.
+    case result
 
     var text: String {
         switch self {
@@ -27,6 +29,8 @@ enum EditorHint: String, CaseIterable, Sendable {
             "Hold ⌘ while dragging a corner to correct perspective"
         case .margins:
             "Hold ⌥ while dragging to reach past the scan — the rest is filled with white"
+        case .result:
+            "Hold Space to see the result at full size"
         }
     }
 
@@ -36,6 +40,7 @@ enum EditorHint: String, CaseIterable, Sendable {
         case .drawCrop: "hand.draw"
         case .perspective: "command"
         case .margins: "option"
+        case .result: "eye"
         }
     }
 
@@ -45,12 +50,13 @@ enum EditorHint: String, CaseIterable, Sendable {
     }
 
     private static func candidates(for page: Page) -> [EditorHint] {
-        if page.composition != nil { return [] }
-        if page.quad != nil { return [.straighten] }
+        if page.isUnfinished { return [] }
+        if page.composition != nil { return [.result] }
+        if page.quad != nil { return [.straighten, .result] }
         if page.crop == nil { return [.drawCrop] }
-        // A framed page has two things to learn, one at a time; margins only
-        // where there is a format for them to make up.
-        return page.aspectRatio != nil && page.tilt == 0 ? [.perspective, .margins] : [.perspective]
+        // A framed page has several things to learn, one at a time; margins
+        // only where there is a format for them to make up.
+        return page.aspectRatio != nil && page.tilt == 0 ? [.perspective, .margins, .result] : [.perspective, .result]
     }
 
     /// One defaults key for all of them, so a second window sees the same hint
