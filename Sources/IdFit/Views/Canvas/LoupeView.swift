@@ -50,13 +50,15 @@ struct LoupeView: View {
                         path.move(to: CGPoint(x: center.x - step.x, y: center.y - step.y))
                         path.addLine(to: CGPoint(x: center.x + step.x, y: center.y + step.y))
                     }
-                    .stroke(.white.opacity(0.9), lineWidth: 1)
+                    // Dashed as a crop being drawn is: a plain white line was
+                    // lost on white paper, which is where corners are.
+                    .contrastStroke(lineWidth: 1, dash: [6, 4])
                 }
             }
             .overlay {
                 Circle()
-                    .strokeBorder(.white, lineWidth: 1)
-                    .frame(width: 7, height: 7)
+                    .contrastStroke(lineWidth: 1)
+                    .frame(width: 6, height: 6)
             }
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2))

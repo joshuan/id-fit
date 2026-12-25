@@ -146,4 +146,25 @@ import Testing
         #expect(gentle.b > 150 && gentle.r < 90)
         #expect(deep.r > 150 && deep.b < 90)
     }
+
+    /// A corner of a document usually lies on white paper, where a white line
+    /// alone cannot be seen.
+    @Test(arguments: [0.0, 1.0]) func theEdgesShowOnAnyPaper(gray: Double) throws {
+        let size = CGSize(width: 400, height: 400)
+        let context = try #require(
+            CGContext(
+                data: nil, width: 400, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
+                space: PageRenderer.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(gray: gray, alpha: 1))
+        context.fill(CGRect(origin: .zero, size: size))
+        let loupe = LoupeView(
+            image: try #require(context.makeImage()), focus: CGPoint(x: 0.5, y: 0.5), imageSize: size,
+            guides: [CGPoint(x: 0.9, y: 0.5)], diameter: 120, zoom: 3)
+
+        let rendered = try render(loupe)
+        // Along the edge, clear of the ring in the middle and of the rim.
+        let line = stride(from: 0.58, to: 0.92, by: 0.005).map { rendered.colour(x: $0, y: 0.5).r }
+        let paper = Int(gray * 255)
+        #expect(line.contains { abs($0 - paper) > 120 })
+    }
 }
